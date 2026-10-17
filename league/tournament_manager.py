@@ -10,6 +10,7 @@ import requests
 from PIL import Image, ImageDraw, ImageFont
 import asyncio
 from core.subscription_manager import DB_CACHE, async_save_tournament_to_bin, get_all_players, get_tier_status
+from core.owners import ADMIN_DISCORD_ID, OWNER_IDS
 from league.stadium_manager import (
     stadiums_enabled, default_stadium_pool, get_stadium_pool, canonical_stadium,
     assign_stadiums, reroll_stadiums, stadium_label, DEFAULT_ACL_STADIUMS,
@@ -3326,7 +3327,7 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
         self.bot = bot
 
     def is_manager(self, interaction: discord.Interaction, tourney):
-        if interaction.user.id == 1087369198801526836: return True
+        if interaction.user.id in OWNER_IDS: return True
         if interaction.user.guild_permissions.administrator: return True
         return str(interaction.user.id) in tourney.get("managers", [])
 
@@ -3366,7 +3367,7 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
         app_commands.Choice(name="Low — normal rate, one per match (default)", value="low"),
     ])
     async def create(self, interaction: discord.Interaction, name: str, format: app_commands.Choice[str], event_type: app_commands.Choice[str] = None, min_squad: int = 11, max_squad: int = 15, impact_player: bool = None, injuries: bool = None, injury_tier: app_commands.Choice[str] = None, custom_overs: int = None, conditions: app_commands.Choice[str] = None, match_order: app_commands.Choice[str] = None, stadiums: app_commands.Choice[str] = None):
-        if not interaction.user.guild_permissions.administrator and interaction.user.id != 1087369198801526836:
+        if not interaction.user.guild_permissions.administrator and interaction.user.id not in OWNER_IDS:
             return await interaction.response.send_message("❌ Only Server Admins can initialize a tournament.", ephemeral=True)
 
         # impact_player / injuries left unset -> per-event defaults (TBECS: injuries ON).
@@ -3430,12 +3431,12 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
         # settings (any-order play, linked home grounds); impact_player/injuries stay
         # whatever the command options said (injuries default ON for TBECS).
         if t_type == "tbecs":
-            if interaction.user.id != 1087369198801526836:
+            if interaction.user.id not in OWNER_IDS:
                 return await interaction.response.send_message("❌ TBECS events can only be created by the bot owner.", ephemeral=True)
             from league.tbecs_manager import TBECS_CONFIG, build_goat_teams
             t_data["min_squad"] = max(min_squad, TBECS_CONFIG["min_squad"])
             t_data["max_squad"] = max(max_squad, TBECS_CONFIG["max_squad"])
-            t_data["teams"] = build_goat_teams(1087369198801526836)
+            t_data["teams"] = build_goat_teams(ADMIN_DISCORD_ID)
             t_data["match_order"] = "random"
             t_data["stadium_mode"] = "linked"
             t_data["conditions_mode"] = "home"

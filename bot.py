@@ -122,7 +122,7 @@ except Exception as _career_err:
         pass
 
 # ---- Setup & configuration ----
-ADMIN_DISCORD_ID = int(os.environ.get("ADMIN_DISCORD_ID", "1087369198801526836"))
+from core.owners import ADMIN_DISCORD_ID, OWNER_IDS
 _log_env = os.environ.get("LOG_CHANNEL_ID")
 LOG_CHANNEL_ID = int(_log_env) if _log_env and _log_env.isdigit() else 0
 
@@ -149,7 +149,7 @@ def _can_use_career(ctx):
     if CAREER_PUBLIC:
         return True
     try:
-        if ctx.author.id == ADMIN_DISCORD_ID:
+        if ctx.author.id in OWNER_IDS:
             return True
         if ctx.guild and ctx.author.guild_permissions.administrator:
             return True
@@ -166,7 +166,7 @@ def _can_use_career(ctx):
 def _is_premium(ctx):
     """Weekly/monthly perks: bot-granted premium pass, Nitro boosters, paid sub tiers, or owner."""
     try:
-        if ctx.author.id == ADMIN_DISCORD_ID:
+        if ctx.author.id in OWNER_IDS:
             return True
         if _CAREER_OK:
             _c = CM.get_career(ctx.author.id)
@@ -585,7 +585,7 @@ def _channel_manager_ids(cid) -> set:
 def _may_control_channel(user, cid) -> bool:
     """True if `user` may end or steer the activity running in this channel."""
     uid = getattr(user, "id", user)
-    if uid == ADMIN_DISCORD_ID or str(uid) in get_auth_admins():
+    if uid in OWNER_IDS or str(uid) in get_auth_admins():
         return True
     # Server admins count as managers everywhere else in the bot (see the is_mgr checks
     # in the tournament commands), and they're the escape hatch when a match is stuck
@@ -10306,7 +10306,7 @@ class HelpNavigator(discord.ui.View):
 
 @bot.tree.command(name="help", description="Show CricVerse commands and how to use them.")
 async def help_cmd(interaction: discord.Interaction):
-    is_owner = interaction.user.id == ADMIN_DISCORD_ID
+    is_owner = interaction.user.id in OWNER_IDS
     is_admin = is_owner or str(interaction.user.id) in get_auth_admins()
     view = HelpNavigator(interaction.user.id, is_admin, is_owner)
     await interaction.response.send_message(embed=_help_home_embed(), view=view, ephemeral=True)
@@ -10544,7 +10544,7 @@ async def run_over_break_impact(channel, match: CricketMatch, innings: InningsSt
 # ---- Public database search ----
 
 def _can_see_ratings(user_id: int, channel_id: int) -> bool:
-    if user_id == ADMIN_DISCORD_ID:
+    if user_id in OWNER_IDS:
         return True
     if str(user_id) in get_auth_admins():
         return is_ratings_channel(str(channel_id))
@@ -10556,7 +10556,7 @@ def _is_server_pro(user, guild) -> bool:
     users (same set that manages saved teams). Used to gate the toss/bat-first win%
     in the conditions tracker; excluded for everyone else."""
     try:
-        if user.id == ADMIN_DISCORD_ID:
+        if user.id in OWNER_IDS:
             return True
         if guild and getattr(user, "guild_permissions", None) and user.guild_permissions.administrator:
             return True
@@ -10877,7 +10877,7 @@ async def playerlist_cmd(interaction: discord.Interaction):
 )
 async def srating_slash(interaction: discord.Interaction, player: str = None, bat: int = None, bowl: int = None,
                         role: app_commands.Choice[str] = None, archetype: app_commands.Choice[str] = None, reset: bool = False):
-    if interaction.user.id != ADMIN_DISCORD_ID:
+    if interaction.user.id not in OWNER_IDS:
         return await interaction.response.send_message("❌ Owner only.", ephemeral=True)
     if not interaction.guild:
         return await interaction.response.send_message("❌ Use this inside a server.", ephemeral=True)
@@ -11072,14 +11072,14 @@ class PlayerRoleView(discord.ui.View):
 @bot.tree.command(name="addplayer", description="[ADMIN] Add a new player to the Cloud DB.")
 async def addplayer_slash(interaction: discord.Interaction):
     admins = get_auth_admins()
-    if interaction.user.id != ADMIN_DISCORD_ID and str(interaction.user.id) not in admins:
+    if interaction.user.id not in OWNER_IDS and str(interaction.user.id) not in admins:
         return await interaction.response.send_message("❌ Access Denied: Admin only.", ephemeral=True)
     await interaction.response.send_modal(AddPlayerModal())
 
 @bot.tree.command(name="updateplayer", description="[ADMIN] Update an existing player in the Cloud DB.")
 async def updateplayer_slash(interaction: discord.Interaction, name: str):
     admins = get_auth_admins()
-    if interaction.user.id != ADMIN_DISCORD_ID and str(interaction.user.id) not in admins:
+    if interaction.user.id not in OWNER_IDS and str(interaction.user.id) not in admins:
         return await interaction.response.send_message("❌ Access Denied: Admin only.", ephemeral=True)
     all_p = get_all_players()
     cur = next((p for p in all_p if p["name"].lower() == name.strip().lower()), None)
@@ -11268,7 +11268,7 @@ async def log_db_update(action: str, player_name: str, user: discord.User, detai
 ])
 @app_commands.describe(days="Optional: auto-remove the tier after this many days (0/blank = permanent).")
 async def set_user_tier_cmd(interaction: discord.Interaction, user: discord.Member, tier: app_commands.Choice[str], days: int = 0):
-    if interaction.user.id != ADMIN_DISCORD_ID:
+    if interaction.user.id not in OWNER_IDS:
         return await interaction.response.send_message("❌ Owner only.", ephemeral=True)
     msg = update_user_tier(str(user.id), tier.value, tier.name, user.mention, days=days)
     await interaction.response.send_message(msg, ephemeral=True)
@@ -11283,7 +11283,7 @@ async def set_user_tier_cmd(interaction: discord.Interaction, user: discord.Memb
 ])
 @app_commands.describe(days="Optional: auto-remove the tier after this many days (0/blank = permanent).")
 async def set_server_tier_cmd(interaction: discord.Interaction, server_id: str, tier: app_commands.Choice[str], days: int = 0):
-    if interaction.user.id != ADMIN_DISCORD_ID:
+    if interaction.user.id not in OWNER_IDS:
         return await interaction.response.send_message("❌ Owner only.", ephemeral=True)
     msg = update_server_tier(server_id, tier.value, tier.name, days=days)
     await interaction.response.send_message(msg, ephemeral=True)
@@ -11299,7 +11299,7 @@ class CustomHelpCommand(commands.HelpCommand):
         return f'`{self.context.prefix}{usage}`'
 
     async def send_bot_help(self, mapping):
-        is_owner = self.context.author.id == ADMIN_DISCORD_ID
+        is_owner = self.context.author.id in OWNER_IDS
         is_admin = is_owner or str(self.context.author.id) in get_auth_admins()
         view = HelpNavigator(self.context.author.id, is_admin, is_owner)
         await self.get_destination().send(embed=_help_home_embed(), view=view)
@@ -11465,7 +11465,7 @@ class CSVSyncConfirmView(discord.ui.View):
         self.add_item(cancel)
 
     async def interaction_check(self, interaction: discord.Interaction):
-        if interaction.user.id != ADMIN_DISCORD_ID:
+        if interaction.user.id not in OWNER_IDS:
             await interaction.response.send_message("❌ Owner only.", ephemeral=True)
             return False
         return True
@@ -11988,7 +11988,7 @@ class PrefixCog(commands.Cog):
             _tb.print_exception(type(orig), orig, orig.__traceback__)
             # Surface the real error to the owner/admins to speed up debugging.
             try:
-                _is_admin = (ctx.author.id == ADMIN_DISCORD_ID
+                _is_admin = (ctx.author.id in OWNER_IDS
                              or (ctx.guild and ctx.author.guild_permissions.administrator)
                              or str(ctx.author.id) in get_auth_admins())
             except Exception:
@@ -12055,7 +12055,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="livematches", aliases=["live", "lms"], help="List every match/setup in progress with a link to its channel. Admins see all servers; everyone else sees this server only.\nUsage: livematches")
     async def livematches(self, ctx):
-        is_admin = (ctx.author.id == ADMIN_DISCORD_ID or str(ctx.author.id) in get_auth_admins())
+        is_admin = (ctx.author.id in OWNER_IDS or str(ctx.author.id) in get_auth_admins())
         my_guild = ctx.guild.id if ctx.guild else None
 
         def _in_scope(cid):
@@ -12154,7 +12154,7 @@ class PrefixCog(commands.Cog):
     @commands.command(name="conditionsreset",
                       help="[OWNER] Wipe every stored pitch/weather record.\nUsage: conditionsreset")
     async def conditionsreset(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         ok = cstats.reset()
         await ctx.send("🧹 Conditions tracker wiped." if ok else "❌ Reset failed — check MONGO_URI / logs.")
@@ -12162,7 +12162,7 @@ class PrefixCog(commands.Cog):
     @commands.command(name="exportstats", aliases=["exps"],
                       help="[OWNER] DM yourself the global stats json backup.\nUsage: exportstats")
     async def exportstats(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         if not gstats.player_count():
             return await ctx.send("📭 Nothing to export yet.")
@@ -12183,7 +12183,7 @@ class PrefixCog(commands.Cog):
                            "`syncstats status` — what MongoDB is holding right now\n"
                            "Usage: syncstats [pull|status]")
     async def syncstats(self, ctx, mode: str = "push"):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         mode = mode.lower()
         if mode not in ("push", "pull", "status"):
@@ -12219,7 +12219,7 @@ class PrefixCog(commands.Cog):
     @commands.command(name="importstats", aliases=["imps"],
                       help="[OWNER] Fold an exported json backup into the global stats. MERGES by default, so matches recorded after a restart survive; add `replace` to overwrite everything with the file instead.\nUsage: importstats [replace] (attach global_stats.json to the message)")
     async def importstats(self, ctx, mode: str = "merge"):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         if not ctx.message.attachments:
             return await ctx.send("❌ Attach the exported `global_stats.json` to the command message.")
@@ -12609,7 +12609,7 @@ class PrefixCog(commands.Cog):
         """Saving/editing/deleting teams: server admins, auth admins, or Server Pro users.
         Anyone can still view & use saved teams."""
         try:
-            if (ctx.author.id == ADMIN_DISCORD_ID
+            if (ctx.author.id in OWNER_IDS
                     or (ctx.guild and ctx.author.guild_permissions.administrator)
                     or str(ctx.author.id) in get_auth_admins()):
                 return True
@@ -12868,7 +12868,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="bestpitch", aliases=["bp", "homepitch"], help="[OWNER] Find the pitch your squad is strongest on (vs any opponent style).\nUsage: bestpitch → paste squad")
     async def bestpitch(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("🔒 Owner only.")
 
         squad = await self._roster_collect(
@@ -12906,7 +12906,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="bestxi", aliases=["bxi", "optimizexi"], help="[OWNER] Find the best XI from your squad for a chosen pitch vs an opponent.\nUsage: bestxi [odi]  → paste squad → pick pitch + what the other team is good at (or paste their XI).\nDefaults to T20; pass `odi` for 50 overs.")
     async def bestxi(self, ctx, fmt: str = None):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("🔒 Owner only.")
         from tools.lineup_optimizer import PITCHES, category
 
@@ -13096,7 +13096,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="playerlistratings", aliases=["plr", "plratings"], help="[OWNER] Download the full player database WITH ratings.\nUsage: plr")
     async def playerlistratings(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         players = get_all_players()
         if not players:
@@ -13121,7 +13121,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="setcount", aliases=["sc"], help="[ADMIN] Set the match counter for a format.\nUsage: setcount <t20|odi|test> <number>")
     async def setcount(self, ctx, fmt: str = None, count: str = None):
-        is_owner = ctx.author.id == ADMIN_DISCORD_ID
+        is_owner = ctx.author.id in OWNER_IDS
         is_admin_user = is_owner or str(ctx.author.id) in get_auth_admins()
         if not is_admin_user:
             return await ctx.send("❌ Admin or owner only.")
@@ -13188,7 +13188,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="force_sync", aliases=["fs"], help="[OWNER] Manually force backup memory cache to Cloud DB.\nUsage: force_sync")
     async def force_sync(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         try:
             res = await asyncio.to_thread(save_data_to_bin)
@@ -13213,7 +13213,7 @@ class PrefixCog(commands.Cog):
     @commands.command(name="sync", aliases=["synccmds", "force_sync_commands"],
                       help="[OWNER] Force a global slash-command sync. Normally automatic: the bot only syncs when the command list actually changed, because a sync on every restart is heavily rate-limited.\nUsage: sync")
     async def sync_commands(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         async with ctx.typing():
             try:
@@ -13224,7 +13224,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="force_load", aliases=["fl"], help="[OWNER] Reload in-memory cache from MongoDB.\nUsage: force_load")
     async def force_load(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         try:
             await asyncio.to_thread(load_data_from_bin)
@@ -13239,7 +13239,7 @@ class PrefixCog(commands.Cog):
     @commands.command(name="addplayer", aliases=["ap"], help="[ADMIN] Add player to DB.\nUsage: addplayer \"<name>\" <bat> <bowl> <role> <archetype>")
     async def addplayer(self, ctx, name: str, bat: int, bowl: int, role: str, archetype: str):
         admins = get_auth_admins()
-        if ctx.author.id != ADMIN_DISCORD_ID and str(ctx.author.id) not in admins:
+        if ctx.author.id not in OWNER_IDS and str(ctx.author.id) not in admins:
             return await ctx.send("❌ Access Denied: Admin only.")
         valid_roles = ["Batter", "Batter_WK", "Bowler_Pace", "Bowler_Spin_Off", "Bowler_Spin_Leg", "All-Rounder_Pace", "All-Rounder_Spin_Off", "All-Rounder_Spin_Leg"]
         valid_archs = ["Aggressor", "Anchor", "Finisher", "Standard", "Vaibhav"]
@@ -13260,7 +13260,7 @@ class PrefixCog(commands.Cog):
     @commands.command(name="updateplayer", aliases=["up"], help="[ADMIN] Update player in DB.\nUsage: updateplayer \"<name>\" <bat> <bowl> <role> <archetype> [\"<newname>\"]")
     async def updateplayer(self, ctx, name: str, bat: int, bowl: int, role: str, archetype: str, *, new_name: str = None):
         admins = get_auth_admins()
-        if ctx.author.id != ADMIN_DISCORD_ID and str(ctx.author.id) not in admins:
+        if ctx.author.id not in OWNER_IDS and str(ctx.author.id) not in admins:
             return await ctx.send("❌ Access Denied: Admin only.")
         valid_roles = ["Batter", "Batter_WK", "Bowler_Pace", "Bowler_Spin_Off", "Bowler_Spin_Leg", "All-Rounder_Pace", "All-Rounder_Spin_Off", "All-Rounder_Spin_Leg"]
         valid_archs = ["Aggressor", "Anchor", "Finisher", "Standard", "Vaibhav"]
@@ -13287,7 +13287,7 @@ class PrefixCog(commands.Cog):
     # Per-server rating overrides (OWNER-only, separate from the global player DB)
     @commands.command(name="srating", aliases=["serverrating", "soverride"], help="[OWNER] Override a player's ratings for THIS server only (global DB untouched).\nUsage: srating \"<player>\" bat=86 bowl=20 [role=Batter] [arch=Anchor]   ·   srating \"<player>\" reset")
     async def srating(self, ctx, player: str, *args):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         if not ctx.guild:
             return await ctx.send("❌ Use this inside a server.")
@@ -13337,7 +13337,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="sratings", aliases=["serverratings", "soverrides"], help="[OWNER] List this server's player rating overrides.\nUsage: sratings")
     async def sratings(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         if not ctx.guild:
             return await ctx.send("❌ Use this inside a server.")
@@ -13362,7 +13362,7 @@ class PrefixCog(commands.Cog):
     @commands.command(name="deleteplayer", aliases=["dp"], help="[ADMIN] Delete a player from DB.\nUsage: deleteplayer \"<name>\"")
     async def deleteplayer(self, ctx, *, name: str):
         admins = get_auth_admins()
-        if ctx.author.id != ADMIN_DISCORD_ID and str(ctx.author.id) not in admins:
+        if ctx.author.id not in OWNER_IDS and str(ctx.author.id) not in admins:
             return await ctx.send("❌ Access Denied: Admin only.")
         all_p = get_all_players()
         found = [p["name"] for p in all_p if p["name"].lower().strip() == name.lower().strip()]
@@ -13375,7 +13375,7 @@ class PrefixCog(commands.Cog):
     @commands.command(name="cleanduplicates", aliases=["cd"], help="[ADMIN] Remove duplicate players from DB.\nUsage: cleanduplicates")
     async def cleanduplicates(self, ctx):
         admins = get_auth_admins()
-        if ctx.author.id != ADMIN_DISCORD_ID and str(ctx.author.id) not in admins:
+        if ctx.author.id not in OWNER_IDS and str(ctx.author.id) not in admins:
             return await ctx.send("❌ Access Denied: Admin only.")
         removed_names = clean_duplicate_players()
         if removed_names:
@@ -13386,7 +13386,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="dump_cache", aliases=["dc"], help="[OWNER] Export tournament cache as JSON file.\nUsage: dump_cache")
     async def dump_cache(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         try:
             data = {"tournaments": DB_CACHE.get("tournaments", [])}
@@ -13398,7 +13398,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="restore_tournament", aliases=["restore_tourney", "rt"], help="[OWNER] Restore tournament(s) from an attached JSON backup.\nUsage: attach the backup JSON + restore_tournament")
     async def restore_tournament(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         # Find the JSON from: this message, a replied-to message, or recent channel history
         att = None
@@ -13486,7 +13486,7 @@ class PrefixCog(commands.Cog):
 
         allowed = (ctx.author.id in (match.p1_id, match.p2_id)
                    or ctx.author.id == getattr(match, "manager_id", None)
-                   or ctx.author.id == ADMIN_DISCORD_ID
+                   or ctx.author.id in OWNER_IDS
                    or (ctx.guild and ctx.author.guild_permissions.administrator))
         if not allowed:
             return await ctx.send("❌ Only the players, the match manager, or a server admin can resume this match.")
@@ -13535,7 +13535,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="sync_csv", aliases=["scsv"], help="[OWNER] Sync players from players_master.csv to DB.\nShows the new players first — toggle off any you don't want, then confirm.\nUsage: sync_csv")
     async def sync_csv(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         if not os.path.exists("data/players_master.csv"):
             return await ctx.send("❌ `data/players_master.csv` not found.")
@@ -13573,7 +13573,7 @@ class PrefixCog(commands.Cog):
                            "Example row: Virat Kohli,92,15,Batter,Anchor")
     async def importplayers(self, ctx, *, data: str = ""):
         admins = get_auth_admins()
-        if ctx.author.id != ADMIN_DISCORD_ID and str(ctx.author.id) not in admins:
+        if ctx.author.id not in OWNER_IDS and str(ctx.author.id) not in admins:
             return await ctx.send("❌ Access Denied: Admin only.")
 
         raw = None
@@ -13632,7 +13632,7 @@ class PrefixCog(commands.Cog):
     @commands.command(name="dummyrun", aliases=["datafarm", "dummytourney", "dfarm"],
                       help="[OWNER] Farm GS + pitch/weather data fast.\nDrafts balanced XIs from ~70% of the player DB and plays N headless matches across every pitch x weather - feeds global stats + the conditions tracker, saves NO scorecards.\nUsage: dummyrun <matches> [pool%] [t20|odi|test|both|all] [fast|slow]  ·  dummyrun status  ·  dummyrun stop\nformat (default t20): test = 5-day Tests (red ball). both = an even T20+ODI mix, all = an even T20+ODI+Test mix - every format cycles conditions independently. fast (default) batches writes for large N; slow writes per match.\nExamples: `dummyrun 500` · `dummyrun 5000 0.8 odi` · `dummyrun 1000 test` · `dummyrun 4000 both` · `dummyrun 3000 all` · `dummyrun 200 slow` · `dummyrun stop`")
     async def dummyrun(self, ctx, *args):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
 
         sub = (args[0].lower() if args else "")
@@ -13825,7 +13825,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="set_user_tier", aliases=["sut"], help="[OWNER] Assign subscription tier to a user (optional auto-expiry).\nUsage: set_user_tier @user <tier> [days]\nTiers: Basic, Standard, Single, Server Pro, Career Beta, None\n`days` optional — e.g. `sut @user Standard 30` auto-removes after 30 days.")
     async def set_user_tier(self, ctx, user: discord.Member, *, tier: str):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         valid = {
             "Basic": "Basic (1 Sim/Day | T20/ODI)",
@@ -13848,7 +13848,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="giveaway_tier", aliases=["gift_tier", "bulk_tier"], help="[OWNER] Grant a tier to MANY users at once, auto-expiring after N days.\nUsage: giveaway_tier <tier> <days> <@user/id> <@user/id> …  (days=0 = permanent)\nPaste any mix of mentions and raw IDs; they auto-remove when the days run out.")
     async def giveaway_tier(self, ctx, tier: str, days: int, *, targets: str = ""):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         valid = {
             "Basic": "Basic (1 Sim/Day | T20/ODI)",
@@ -13876,7 +13876,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="expiring_tiers", aliases=["giveaway_list", "timed_tiers"], help="[OWNER] List every timed subscription and when it expires.\nUsage: expiring_tiers")
     async def expiring_tiers(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         rows = list_expiring_subs()
         if not rows:
@@ -13895,7 +13895,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="list_subs", aliases=["subs", "all_subs"], help="[OWNER] List EVERY active subscription (users + servers) with index numbers.\nUsage: list_subs\nRemove one with `cv remove_sub <index>`.")
     async def list_subs(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         rows = list_all_subs()
         if not rows:
@@ -13929,7 +13929,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="remove_sub", aliases=["rsub", "del_sub"], help="[OWNER] Remove subscription(s) by index from `list_subs`.\nUsage: remove_sub <index> [index …]\nAll indexes are read from the SAME `cv subs` list — e.g. `cv rsub 1 3 5` removes rows 1, 3 and 5 as shown.")
     async def remove_sub(self, ctx, *indexes: int):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         if not indexes:
             return await ctx.send("❌ Give at least one index — e.g. `cv rsub 2` or `cv rsub 1 3 5`. Run `cv subs` to see them.")
@@ -13949,7 +13949,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="set_server_tier", aliases=["sst"], help="[OWNER] Assign subscription tier to a server (optional auto-expiry).\nUsage: set_server_tier <server_id> <tier> [days]\nTiers: Bronze, Silver, Gold, Diamond, None\n`days` optional — e.g. `sst 12345 Gold 30` auto-removes after 30 days.")
     async def set_server_tier(self, ctx, server_id: str, *, tier: str):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         valid = {
             "Bronze": "Bronze (10 Sims/Day | All)",
@@ -13970,7 +13970,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="authadmin", aliases=["aa"], help="[OWNER] Toggle admin permissions for a user.\nUsage: authadmin @user")
     async def authadmin(self, ctx, user: discord.Member):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         added = toggle_auth_admin(str(user.id))
         if added:
@@ -13980,7 +13980,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="toggle_channel_lock", aliases=["tcl"], help="[ADMIN] Lock or unlock matches in this channel.\nUsage: toggle_channel_lock")
     async def toggle_channel_lock(self, ctx):
-        is_owner = ctx.author.id == ADMIN_DISCORD_ID
+        is_owner = ctx.author.id in OWNER_IDS
         has_perms = ctx.author.guild_permissions.manage_channels
         if not (is_owner or has_perms):
             return await ctx.send("❌ You need Manage Channels permission.")
@@ -13992,7 +13992,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="toggle_ratings_channel", aliases=["trc"], help="[OWNER] Toggle player ratings visibility in this channel.\nUsage: toggle_ratings_channel")
     async def toggle_ratings_channel_cmd(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         added = toggle_ratings_channel(str(ctx.channel.id))
         if added:
@@ -14002,7 +14002,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="set_log_channel", aliases=["slc"], help="[ADMIN] Set this channel as the match log channel for this server. Run again to disable.\nUsage: set_log_channel")
     async def set_log_channel_cmd(self, ctx):
-        if not ctx.author.guild_permissions.administrator and ctx.author.id != ADMIN_DISCORD_ID:
+        if not ctx.author.guild_permissions.administrator and ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Server Admins only.")
         if not ctx.guild:
             return await ctx.send("❌ This command must be used in a server.")
@@ -14017,7 +14017,7 @@ class PrefixCog(commands.Cog):
 
     @commands.command(name="set_update_channel", aliases=["suc", "playerlog"], help="[ADMIN] Set this channel as the public player-update feed (buffs / nerfs / new players). Run again to disable.\nUsage: set_update_channel")
     async def set_update_channel_cmd(self, ctx):
-        if not ctx.author.guild_permissions.administrator and ctx.author.id != ADMIN_DISCORD_ID:
+        if not ctx.author.guild_permissions.administrator and ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Server Admins only.")
         if not ctx.guild:
             return await ctx.send("❌ This command must be used in a server.")
@@ -14323,7 +14323,7 @@ class PrefixCog(commands.Cog):
         career = CM.get_career(ctx.author.id)
         if not career:
             return await ctx.send("❌ Start a career first: `cv start_career`.")
-        cost = 0 if ctx.author.id == ADMIN_DISCORD_ID else CM.RENAME_COST
+        cost = 0 if ctx.author.id in OWNER_IDS else CM.RENAME_COST
         if not new_name:
             return await ctx.send(f"✏️ Usage: `cv rename <new name>` (2–16 chars) — costs **{cost}** 🪙.")
         name = " ".join(str(new_name).split()).strip()[:16]
@@ -14438,7 +14438,7 @@ class PrefixCog(commands.Cog):
     async def grant_premium(self, ctx, member: discord.Member = None, days: int = 30):
         if not _can_use_career(ctx):
             return await ctx.send(_CAREER_SOON)
-        is_admin = (ctx.author.id == ADMIN_DISCORD_ID
+        is_admin = (ctx.author.id in OWNER_IDS
                     or (ctx.guild and ctx.author.guild_permissions.administrator)
                     or str(ctx.author.id) in get_auth_admins())
         if not is_admin:
@@ -14666,7 +14666,7 @@ class PrefixCog(commands.Cog):
                           "-# Solo fixtures. Selected, not signed", inline=False)
         e.add_field(name="🏏 matches — with other people",
                     value="`cv cm` · `cv joinmatch` · `cv sm` · `cv fielding`", inline=False)
-        if ctx.author.id == ADMIN_DISCORD_ID:
+        if ctx.author.id in OWNER_IDS:
             e.add_field(name="🔧 owner",
                         value="`cv allratings [min_ovr]` · `cv grant_premium` · `cv delete_career`",
                         inline=False)
@@ -14957,7 +14957,7 @@ class PrefixCog(commands.Cog):
         chunks plus a CSV of the full data - the table is for reading, the CSV is
         for balancing the economy in a spreadsheet.
         """
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner-only command.")
         if not _CAREER_OK:
             return await ctx.send("❌ Career module is not loaded.")
@@ -15105,7 +15105,7 @@ class PrefixCog(commands.Cog):
             return await ctx.send("❌ No lobby here. Create one with `cv create_match`.")
         if lobby.started:
             return await ctx.send("❌ The match has already started.")
-        is_admin = ctx.author.id == ADMIN_DISCORD_ID or (ctx.guild and ctx.author.guild_permissions.administrator)
+        is_admin = ctx.author.id in OWNER_IDS or (ctx.guild and ctx.author.guild_permissions.administrator)
         if ctx.author.id != lobby.host_id and not is_admin:
             return await ctx.send("❌ Only the host (or an admin) can add bots.")
         ok, info = lobby.add_bot()
@@ -15123,7 +15123,7 @@ class PrefixCog(commands.Cog):
             return await ctx.send("❌ No lobby here. Create one with `cv create_match`.")
         if lobby.started:
             return await ctx.send("❌ The match has already started.")
-        is_admin = ctx.author.id == ADMIN_DISCORD_ID or (ctx.guild and ctx.author.guild_permissions.administrator)
+        is_admin = ctx.author.id in OWNER_IDS or (ctx.guild and ctx.author.guild_permissions.administrator)
         if ctx.author.id != lobby.host_id and not is_admin:
             return await ctx.send("❌ Only the host (or an admin) can swap players.")
         if a is None or b is None:
@@ -15141,7 +15141,7 @@ class PrefixCog(commands.Cog):
         lobby = _get_live_lobby(ctx.channel.id)
         if not lobby:
             return await ctx.send("❌ No lobby here.")
-        is_admin = ctx.author.id == ADMIN_DISCORD_ID or (ctx.guild and ctx.author.guild_permissions.administrator)
+        is_admin = ctx.author.id in OWNER_IDS or (ctx.guild and ctx.author.guild_permissions.administrator)
         if ctx.author.id != lobby.host_id and not is_admin:
             return await ctx.send("❌ Only the host (or an admin) can cancel the lobby.")
         career_match.LOBBIES.pop(ctx.channel.id, None)
@@ -15155,7 +15155,7 @@ class PrefixCog(commands.Cog):
         lobby = _get_live_lobby(ctx.channel.id)
         if not lobby:
             return await ctx.send("❌ No lobby here. Create one with `cv create_match`.")
-        is_admin = ctx.author.id == ADMIN_DISCORD_ID or (ctx.guild and ctx.author.guild_permissions.administrator)
+        is_admin = ctx.author.id in OWNER_IDS or (ctx.guild and ctx.author.guild_permissions.administrator)
         if ctx.author.id != lobby.host_id and not is_admin:
             return await ctx.send("❌ Only the host (or an admin) can start the match.")
         if not lobby.is_ready() or lobby.per_side() < 2:
@@ -15176,7 +15176,7 @@ class PrefixCog(commands.Cog):
     # Tournament helpers
     def _is_tourney_mgr(self, ctx, tourney):
         """True if the caller may act as a tournament manager."""
-        return ((ctx.author.id == ADMIN_DISCORD_ID)
+        return ((ctx.author.id in OWNER_IDS)
                 or ctx.author.guild_permissions.administrator
                 or (str(ctx.author.id) in (tourney or {}).get("managers", [])))
 
@@ -15303,7 +15303,7 @@ class PrefixCog(commands.Cog):
             except ValueError:
                 return await ctx.send(f"❌ Invalid option format: `{opt}`. Must be `key=value`.")
 
-        if not ctx.author.guild_permissions.administrator and ctx.author.id != ADMIN_DISCORD_ID:
+        if not ctx.author.guild_permissions.administrator and ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Only Server Admins can initialize a tournament.")
         
         server_id = str(ctx.guild.id)
@@ -15339,7 +15339,7 @@ class PrefixCog(commands.Cog):
         # TBECS: bot-owner only. Pre-seed the two GOAT XIs (they occupy 2 of the 56
         # slots) and widen squads to 20. Everything else follows normal registration.
         if t_type == "tbecs":
-            if ctx.author.id != ADMIN_DISCORD_ID:
+            if ctx.author.id not in OWNER_IDS:
                 return await ctx.send("❌ TBECS events can only be created by the bot owner.")
             from league.tbecs_manager import TBECS_CONFIG, build_goat_teams
             t_data["min_squad"] = TBECS_CONFIG["min_squad"]
@@ -15420,7 +15420,7 @@ class PrefixCog(commands.Cog):
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
 
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         if tourney["status"] != "registration": return await ctx.send("❌ Cannot add teams after tournament has started.")
 
@@ -15506,7 +15506,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
         
@@ -15544,7 +15544,7 @@ class PrefixCog(commands.Cog):
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if tourney["status"] != "registration": return await ctx.send("❌ Registration is closed.")
         
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
         
         if team_name:
             if not is_mgr:
@@ -15761,7 +15761,7 @@ class PrefixCog(commands.Cog):
         # `cvt start rating` / `cvt start conquest` -> create the Conquest (rating) League.
         if league and league.strip().lower() in ("rating", "conquest", "cql", RATING_CONFIG["display_name"].lower()):
             if not tourney:
-                if not ctx.author.guild_permissions.administrator and ctx.author.id != ADMIN_DISCORD_ID:
+                if not ctx.author.guild_permissions.administrator and ctx.author.id not in OWNER_IDS:
                     return await ctx.send("❌ Only Server Admins can start a Conquest League.")
                 tourney = create_rating_tournament(server_id, ctx.author.id)
                 save_tournament(tourney)
@@ -15779,7 +15779,7 @@ class PrefixCog(commands.Cog):
             elif not is_rating_tournament(tourney):
                 return await ctx.send("❌ A different tournament already exists in this server. Finish or `cvt force_delete` it first.")
 
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
         if tourney["status"] == "configuring":
@@ -16207,7 +16207,7 @@ class PrefixCog(commands.Cog):
 
     @tournament.command(name="set_schedule", help="[OWNER] Set a custom fixture order for the tournament.\nUsage: tournament set_schedule")
     async def t_set_schedule(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
@@ -16315,7 +16315,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
         if tourney["status"] != "active": return await ctx.send("❌ Tournament is not active.")
@@ -16348,7 +16348,7 @@ class PrefixCog(commands.Cog):
         if not match:
             return await ctx.send(f"❌ Match ID {match_id} does not exist.")
 
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
         # Managers launch any match; owners launch any match their team is in.
         if not owner_can_launch(tourney, match, ctx.author.id, is_mgr):
             return await ctx.send("❌ You can only launch matches **your team** is playing in. (Managers can launch any.)")
@@ -16441,7 +16441,7 @@ class PrefixCog(commands.Cog):
     # work whether or not a TBECS tournament is currently live in the server.
     def _is_ad_manager(self, ctx):
         tourney = get_server_tournament(str(ctx.guild.id))
-        return ((ctx.author.id == ADMIN_DISCORD_ID)
+        return ((ctx.author.id in OWNER_IDS)
                 or ctx.author.guild_permissions.administrator
                 or (tourney and str(ctx.author.id) in tourney.get("managers", [])))
 
@@ -16524,7 +16524,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         fixed, dropped = sanitize_stored_logos(tourney)
         save_tournament(tourney)
@@ -16555,7 +16555,7 @@ class PrefixCog(commands.Cog):
         from league.tbecs_manager import is_tbecs_tournament, tbecs_assign_random_homes
         if not is_tbecs_tournament(tourney):
             return await ctx.send("❌ No TBECS tournament in this server.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr:
             return await ctx.send("❌ Managers only.")
         if tourney["status"] != "registration":
@@ -16588,7 +16588,7 @@ class PrefixCog(commands.Cog):
                              "Refuses while the current stage has pending matches. Stages NEVER advance on their own.\n"
                              "Usage: tournament tbecs_next")
     async def t_tbecs_next(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
@@ -16606,7 +16606,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
         
@@ -16650,7 +16650,7 @@ class PrefixCog(commands.Cog):
     async def t_cancel_match(self, ctx, match_id: int):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
         _ok, msg = revert_tournament_match(tourney, match_id)
@@ -16660,7 +16660,7 @@ class PrefixCog(commands.Cog):
     async def t_repair_schedule(self, ctx):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
         _changed, msg = repair_tournament_schedule(tourney)
@@ -16670,7 +16670,7 @@ class PrefixCog(commands.Cog):
     async def t_repair_custom(self, ctx):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
         if tourney.get("tournament_type") != "custom":
@@ -16682,7 +16682,7 @@ class PrefixCog(commands.Cog):
     async def t_convert_custom(self, ctx, qualify: int, ko_qualify: int = 4, carry: str = ""):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
 
@@ -16714,7 +16714,7 @@ class PrefixCog(commands.Cog):
     async def t_generate_knockouts(self, ctx):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
         if tourney["status"] != "active": return await ctx.send("❌ Tournament is not active.")
@@ -16751,7 +16751,7 @@ class PrefixCog(commands.Cog):
     async def t_generate_finals(self, ctx):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
         if tourney["status"] != "active": return await ctx.send("❌ Tournament is not active.")
@@ -16783,7 +16783,7 @@ class PrefixCog(commands.Cog):
     async def t_generate_playoffs(self, ctx):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
         t_type = tourney.get("tournament_type")
@@ -16827,7 +16827,7 @@ class PrefixCog(commands.Cog):
             return await ctx.send("❌ Open challenges are a **Conquest League** feature.")
         if tourney["status"] != "active": return await ctx.send("❌ The league isn't live yet.")
         my = next((t for t in tourney["teams"] if t.get("owner_id") == str(ctx.author.id)), None)
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         opp = self._team_by_ref(ctx, tourney, team_name) or next((t for t in tourney["teams"] if t["name"].lower() == team_name.strip().lower()), None)
         if not opp: return await ctx.send(f"❌ Team **{team_name}** not found.")
         if not my and not is_mgr:
@@ -16870,7 +16870,7 @@ class PrefixCog(commands.Cog):
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_rating_tournament(tourney):
             return await ctx.send("❌ `end_league` is for the **Conquest League**.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         ok, msg = generate_rating_playoffs(tourney)
         if not ok:
@@ -16896,7 +16896,7 @@ class PrefixCog(commands.Cog):
         other_name, my_raw, their_raw = parts
         other_name = other_name.strip().strip('"')
         my_team = next((t for t in tourney["teams"] if t.get("owner_id") == str(ctx.author.id)), None)
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not my_team and not is_mgr:
             return await ctx.send("❌ You don't own a team here.")
         other = next((t for t in tourney["teams"] if t["name"].lower() == other_name.lower()), None)
@@ -16941,7 +16941,7 @@ class PrefixCog(commands.Cog):
         if not vb.value:
             return await pb.edit(content=summary + "\n\n❌ The other owner declined (or it timed out).", view=None)
         # manager approval - any manager/admin may approve (custom interaction check)
-        mgr_ids = set(tourney.get("managers", [])) | {str(ADMIN_DISCORD_ID)}
+        mgr_ids = set(tourney.get("managers", [])) | {str(i) for i in OWNER_IDS}
         vm = SquadConfirmView(None)
         async def _mgr_check(inter):
             allowed = (str(inter.user.id) in mgr_ids) or inter.user.guild_permissions.administrator
@@ -16975,7 +16975,7 @@ class PrefixCog(commands.Cog):
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
         team = next((t for t in tourney["teams"] if t.get("owner_id") == str(ctx.author.id)), None)
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not team:
             if is_mgr:
                 return await ctx.send("❌ Managers: run boosts from the owning account, or use `cvt boost_team \"<team>\" ...` (owner-driven by design).")
@@ -17031,7 +17031,7 @@ class PrefixCog(commands.Cog):
 
     @tournament.command(name="simulate_all", aliases=["simall"], help="[OWNER] Instantly simulate all pending tournament matches.\nUsage: tournament simulate_all")
     async def t_simulate_all(self, ctx):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
@@ -17223,7 +17223,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         if tourney["status"] != "active": return await ctx.send("❌ Tournament is not active.")
         m_data = next((m for m in tourney.get("schedule", []) if m.get("match_id") == match_id), None)
@@ -17345,7 +17345,7 @@ class PrefixCog(commands.Cog):
     async def t_add_manager(self, ctx, user: discord.Member):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
         uid = str(user.id)
@@ -17358,7 +17358,7 @@ class PrefixCog(commands.Cog):
     async def t_remove_team(self, ctx, *, team_name: str):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
         if tourney["status"] != "registration": return await ctx.send("❌ Cannot remove teams after tournament has started.")
@@ -17375,7 +17375,7 @@ class PrefixCog(commands.Cog):
         tourney = get_server_tournament(server_id)
         if not tourney:
             return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr:
             return await ctx.send("❌ Managers only.")
         team = next((t for t in tourney["teams"] if t["name"].lower() == team_name.lower()), None)
@@ -17408,7 +17408,7 @@ class PrefixCog(commands.Cog):
 
     @tournament.command(name="force_delete", help="[ADMIN] Forcefully delete this server's tournament.\nUsage: tournament force_delete")
     async def t_force_delete(self, ctx):
-        if not ctx.author.guild_permissions.administrator and ctx.author.id != ADMIN_DISCORD_ID:
+        if not ctx.author.guild_permissions.administrator and ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Server Admins only.")
         server_id = str(ctx.guild.id)
         from core.subscription_manager import DB_CACHE
@@ -17423,7 +17423,7 @@ class PrefixCog(commands.Cog):
 
     @tournament.command(name="set_theme", help="[ADMIN] Set the tournament theme - scorecard style, and for ACL/ICA the fixtures, points table and over-hub logo templates too.\nUsage: tournament set_theme <Default|Crimson Cricket|T20 World Cup|ACL|ICA>")
     async def t_set_theme(self, ctx, *, theme_name: str):
-        if not ctx.author.guild_permissions.administrator and ctx.author.id != ADMIN_DISCORD_ID:
+        if not ctx.author.guild_permissions.administrator and ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Server Admins only.")
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
@@ -17445,7 +17445,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         team = self._team_by_ref(ctx, tourney, team_name)
         if not team: return await ctx.send(f"❌ No team **{team_name}** in this tournament (use the team name or ping its @owner).")
@@ -17460,7 +17460,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         m = next((x for x in tourney.get("schedule", []) if x["match_id"] == match_id), None)
         if not m: return await ctx.send(f"❌ No match **#{match_id}** in this tournament.")
@@ -17538,7 +17538,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         nm = name.strip().strip('"').strip()
         if not nm: return await ctx.send("❌ Provide a stadium name.")
@@ -17555,7 +17555,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         pool = tourney.get("stadiums", [])
         cs = canonical_stadium(name, pool)
@@ -17571,7 +17571,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         tourney["stadiums"] = []
         tourney["stadiums_cleared"] = True   # don't reseed the defaults behind their back
@@ -17583,7 +17583,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         from league.stadium_manager import linked_stadiums
         if linked_stadiums(tourney):
@@ -17599,7 +17599,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         m = next((x for x in tourney.get("schedule", []) if x["match_id"] == match_id), None)
         if not m: return await ctx.send(f"❌ No match **#{match_id}** in this tournament.")
@@ -17628,7 +17628,7 @@ class PrefixCog(commands.Cog):
             return await ctx.send("❌ Home grounds are locked once the tournament starts.")
         team = self._team_by_ref(ctx, tourney, team_name)
         if not team: return await ctx.send(f"❌ No team **{team_name}** in this tournament (use the team name or ping its @owner).")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr and team.get("owner_id") != str(ctx.author.id):
             return await ctx.send("❌ Only Managers or the Team Owner can set the home stadium.")
 
@@ -17678,7 +17678,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if team_name:
             team = self._team_by_ref(ctx, tourney, team_name)
             if not team: return await ctx.send(f"❌ Team **{team_name}** not found.")
@@ -17836,7 +17836,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         if tourney["status"] != "registration":
             return await ctx.send("❌ Squads can only be auto-filled before the tournament starts.")
@@ -17898,7 +17898,7 @@ class PrefixCog(commands.Cog):
         if not tourney: return await ctx.send("❌ No tournament exists.")
         team = self._team_by_ref(ctx, tourney, team_name)
         if not team: return await ctx.send(f"❌ Team **{team_name}** not found (use the team name or ping its @owner).")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr and team.get("owner_id") != str(ctx.author.id):
             return await ctx.send("❌ Only Managers or the Team Owner can set the colour.")
         if not _re.match(r'^#[0-9A-Fa-f]{6}$', color):
@@ -17915,7 +17915,7 @@ class PrefixCog(commands.Cog):
         if not tourney: return await ctx.send("❌ No tournament exists.")
         team = self._team_by_ref(ctx, tourney, team_name)
         if not team: return await ctx.send(f"❌ Team **{team_name}** not found (use the team name or ping its @owner).")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr and team.get("owner_id") != str(ctx.author.id):
             return await ctx.send("❌ Only Managers or the Team Owner can rename this team.")
         if team.get("goat"):
@@ -17935,7 +17935,7 @@ class PrefixCog(commands.Cog):
         team = self._team_by_ref(ctx, tourney, team_name)
         if not team:
             return await ctx.send(f"❌ Team **{team_name}** not found (use the team name or ping its @owner).")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr and team.get("owner_id") != str(ctx.author.id):
             return await ctx.send("❌ Only Managers or the Team Owner can set the logo.")
 
@@ -17979,7 +17979,7 @@ class PrefixCog(commands.Cog):
         tourney = get_server_tournament(server_id)
         if not tourney:
             return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr:
             return await ctx.send("❌ Managers only.")
 
@@ -18022,7 +18022,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         tourney["injury_channel_id"] = str(ctx.channel.id)
         save_tournament(tourney)
@@ -18072,7 +18072,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         team = self._team_by_ref(ctx, tourney, team_name)
         if not team: return await ctx.send(f"❌ Team **{team_name}** not found (use the team name or ping its @owner).")
@@ -18096,7 +18096,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         healed = []
         for team in tourney.get("teams", []):
@@ -18121,7 +18121,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or ctx.author.guild_permissions.administrator or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         team = self._team_by_ref(ctx, tourney, team_name)
         if not team: return await ctx.send(f"❌ Team **{team_name}** not found (use the team name or ping its @owner).")
@@ -18213,7 +18213,7 @@ class PrefixCog(commands.Cog):
 
     @tournament.command(name="dev_setup", help="[OWNER] Instantly fill teams with random squads and auto-start. Usage: tournament dev_setup [no]")
     async def t_dev_setup(self, ctx, auto_start: str = "yes"):
-        if ctx.author.id != ADMIN_DISCORD_ID:
+        if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
@@ -18414,7 +18414,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         if tourney["status"] != "active": return await ctx.send("❌ Tournament is not active.")
         m_data = next((m for m in tourney.get("schedule", []) if m.get("match_id") == match_id), None)
@@ -18483,7 +18483,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         if target.strip().lower() in ("off", "none", "clear", "disable"):
             tourney.pop("scorecard_channel_id", None)
@@ -18506,7 +18506,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         # NOTE: deliberately NO status check - this is the post-tournament archive dump.
 
@@ -18577,7 +18577,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         if tourney.get("stats_locked"):
             return await ctx.send("🔒 The stats table is **already locked**. `cvt unlock_stats` to resume recording.")
@@ -18591,7 +18591,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
         if not tourney.get("stats_locked"):
             return await ctx.send("🔓 The stats table isn't locked.")
@@ -18606,7 +18606,7 @@ class PrefixCog(commands.Cog):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
         if not tourney: return await ctx.send("❌ No tournament exists.")
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (str(ctx.author.id) in tourney.get("managers", []))
         if not is_mgr: return await ctx.send("❌ Managers only.")
 
         counted, exact, approx, players = rebuild_tournament_stats(tourney)
@@ -18625,7 +18625,7 @@ class PrefixCog(commands.Cog):
     async def t_admin_record_result(self, ctx, match_id: int, winner: str, t1_runs: int, t1_wickets: int, t1_balls: int, t2_runs: int, t2_wickets: int, t2_balls: int):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
         if tourney["status"] != "active": return await ctx.send("❌ Tournament is not active.")
@@ -18675,7 +18675,7 @@ class PrefixCog(commands.Cog):
     async def t_admin_restore_schedule(self, ctx):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
         completed = [m for m in tourney.get("schedule", []) if m["status"] == "completed"]
@@ -18687,7 +18687,7 @@ class PrefixCog(commands.Cog):
     async def t_admin_force_restore_schedule(self, ctx):
         server_id = str(ctx.guild.id)
         tourney = get_server_tournament(server_id)
-        is_mgr = (ctx.author.id == ADMIN_DISCORD_ID) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
+        is_mgr = (ctx.author.id in OWNER_IDS) or (ctx.author.guild_permissions.administrator) or (tourney and str(ctx.author.id) in tourney.get("managers", []))
         if not tourney: return await ctx.send("❌ No tournament exists.")
         if not is_mgr: return await ctx.send("❌ Managers only.")
         await self._do_restore_schedule_prefix(ctx, tourney)

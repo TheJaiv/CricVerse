@@ -69,7 +69,7 @@ Edit `.env`:
 |----------|----------|------------|
 | `DISCORD_TOKEN` | yes | Bot token from step 2 |
 | `MONGO_URI` | yes | Connection string from step 3 |
-| `ADMIN_DISCORD_ID` | yes | Your Discord user ID - enables owner-only admin commands. (In Discord: Settings > Advanced > Developer Mode, then right-click your name > Copy User ID.) |
+| `ADMIN_DISCORD_ID` | yes | Your Discord user ID - enables owner-only admin commands. Co-owners are listed in `OWNER_IDS` in `core/owners.py`. (In Discord: Settings > Advanced > Developer Mode, then right-click your name > Copy User ID.) |
 | `MONGO_DB` | no | Database name, default `cricket_bot` |
 | `LOG_CHANNEL_ID` | no | Channel ID for DB/update log messages |
 | `CAREER_MODE` | no | `1` to enable career mode (default on) |
