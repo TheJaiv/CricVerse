@@ -25,4 +25,19 @@ rep = M.format_report([("RSS", "120.0 MB"), ("Careers cached", 42)])
 ok(rep.startswith("```") and rep.endswith("```"), "format_report: code block")
 ok("RSS:            120.0 MB" in rep and "Careers cached: 42" in rep, "format_report: aligned labels")
 
+# core.keep_alive
+import socket, urllib.request
+from core.keep_alive import keep_alive
+s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
+srv = keep_alive(port)
+ok(srv is not None, "keep_alive: binds a free port")
+body = urllib.request.urlopen(f"http://127.0.0.1:{port}/").read().decode()
+ok(body == "Cricket Bot is alive and running!", "keep_alive: GET / body unchanged")
+ok(urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz").status == 200, "keep_alive: any path is 200")
+req = urllib.request.Request(f"http://127.0.0.1:{port}/", method="HEAD")
+ok(urllib.request.urlopen(req).status == 200, "keep_alive: HEAD is 200")
+ok(keep_alive(port) is None, "keep_alive: port in use returns None, no raise")
+srv.shutdown()
+ok("flask" not in open("core/keep_alive.py").read().lower(), "keep_alive: no Flask import")
+
 print(f"\nALL {PASS} CHECKS PASSED")
