@@ -1,3 +1,5 @@
+from core.memory import tune_allocator
+tune_allocator()   # cap glibc malloc arenas before any thread starts (Linux only)
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
