@@ -15,6 +15,8 @@ import time
 import json
 import hashlib
 from PIL import Image, ImageDraw, ImageFont, ImageStat
+from core.fonts import install_font_cache
+install_font_cache()   # reuse TrueType fonts per thread instead of reloading per render
 import math
 from core.keep_alive import keep_alive
 from engine.odi_simulation import execute_ball_math_odi, get_smart_ai_bowler_odi

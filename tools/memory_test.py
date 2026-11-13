@@ -41,4 +41,21 @@ srv.shutdown()
 _src = open("core/keep_alive.py").read().lower()
 ok("import flask" not in _src and "from flask" not in _src, "keep_alive: no Flask import")
 
+# core.fonts
+import io, threading
+from PIL import ImageFont
+from core.fonts import install_font_cache, font_cache_entries
+install_font_cache(); install_font_cache()
+FP = "assets/fonts/" + sorted(f for f in os.listdir("assets/fonts") if f.endswith(".ttf"))[0]
+a = ImageFont.truetype(FP, 24); b = ImageFont.truetype(font=FP, size=24)
+ok(a is b, "fonts: positional and keyword calls share one cached font")
+ok(ImageFont.truetype(FP, 30) is not a, "fonts: different size, different font")
+other = []
+t = threading.Thread(target=lambda: other.append(ImageFont.truetype(FP, 24))); t.start(); t.join()
+ok(other[0] is not a, "fonts: cache is per thread")
+raw = open(FP, "rb").read()
+f1 = ImageFont.truetype(io.BytesIO(raw), 24); f2 = ImageFont.truetype(io.BytesIO(raw), 24)
+ok(f1 is not f2, "fonts: file objects bypass the cache")
+ok(font_cache_entries() >= 3, "fonts: entries counted across threads")
+
 print(f"\nALL {PASS} CHECKS PASSED")
