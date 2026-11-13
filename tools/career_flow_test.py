@@ -31,6 +31,9 @@ os.environ["CAREER_MODE"] = "1"
 # would just add ~1.5s of sleep per delivery. Part 6 raises it back to assert the
 # throttle actually works.
 os.environ.setdefault("CAREER_GUI_EDIT_INTERVAL", "0")
+# Same for the pause after each AI-played ball card (1.3s on Discord): it made
+# this suite take ~450s instead of ~30s. Tests that check pacing pass a delay.
+os.environ.setdefault("CAREER_AI_BALL_DELAY", "0")
 
 # Fake Mongo layer (installed BEFORE career_manager import)
 class FakeCollection:
