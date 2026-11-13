@@ -1,5 +1,7 @@
 from core.memory import tune_allocator
 tune_allocator()   # cap glibc malloc arenas before any thread starts (Linux only)
+from core import memory as _mem
+from core.fonts import font_cache_entries
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
@@ -9,6 +11,8 @@ import csv
 import signal
 import difflib
 import asyncio
+import gc
+import threading
 import io
 import os
 import time
@@ -49,6 +53,7 @@ from league.custom_tournament import (
     adopt_league_as_custom,
     stage_letters as custom_stage_letters,
 )
+from league.tournament_manager import _fetch_url_bytes, _LOGO_BYTES  # shared cached URL fetch
 from league import rating_league
 from league.rating_league import (
     RATING_CONFIG, is_rating_tournament, create_rating_tournament, create_open_match,
@@ -377,7 +382,10 @@ class CricketBot(commands.Bot):
     def __init__(self):
         intents = discord.Intents.default()
         intents.message_content = True
-        super().__init__(command_prefix=commands.when_mentioned_or("cv ", "Cv ", "CV ", "cv", "Cv", "CV"), case_insensitive=True, intents=intents, help_command=None)
+        intents.typing = False   # the bot never reads typing events; skip them on the gateway
+        # max_messages=None: no message cache. Nothing here reads it (no reaction,
+        # edit or delete listeners), and the default 1000 messages is pure RAM.
+        super().__init__(command_prefix=commands.when_mentioned_or("cv ", "Cv ", "CV ", "cv", "Cv", "CV"), case_insensitive=True, intents=intents, help_command=None, max_messages=None)
     
     def _command_signature(self):
         """A stable fingerprint of everything Discord would receive from tree.sync().
@@ -636,6 +644,15 @@ async def global_stats_backup():
     except Exception as e:
         print(f"Periodic stats backup failed: {e}")
 
+@tasks.loop(minutes=5)
+async def memory_trim():
+    """Hand freed heap back to the OS (glibc keeps it otherwise). Linux only."""
+    try:
+        await asyncio.to_thread(_mem.trim)
+    except Exception as e:      # an unhandled error would stop the loop for good
+        print(f"memory_trim error (ignored): {e}")
+
+
 @tasks.loop(seconds=60)
 async def reap_idle_matches():
     """Safety net: force-cancel any match/setup/draft/test that has gone silent for
@@ -709,6 +726,8 @@ async def on_ready():
         global_stats_backup.start()
     if not reap_idle_matches.is_running():
         reap_idle_matches.start()
+    if not memory_trim.is_running():
+        memory_trim.start()
     print("Memory Cache Loaded and Ready.")
 
 @bot.listen('on_interaction')
@@ -2495,7 +2514,7 @@ def _fetch_emoji_img(emoji_str: str, size: int = 72):
     """Download a Discord custom emoji or Unicode emoji as PIL RGBA Image. Returns None on failure."""
     if not emoji_str:
         return None
-    import re as _re, requests as _req, io as _io2
+    import re as _re, io as _io2
     emoji_str = emoji_str.strip()
     try:
         # Base64 data URI (stored from attachment upload - never expires)
@@ -2508,9 +2527,9 @@ def _fetch_emoji_img(emoji_str: str, size: int = 72):
         if m:
             ext = "gif" if m.group(1) == "a" else "png"
             url = f"https://cdn.discordapp.com/emojis/{m.group(3)}.{ext}"
-            resp = _req.get(url, timeout=5)
-            if resp.status_code == 200:
-                pil_img = Image.open(_io2.BytesIO(resp.content))
+            data = _fetch_url_bytes(url)
+            if data is not None:
+                pil_img = Image.open(_io2.BytesIO(data))
                 if hasattr(pil_img, "seek"):
                     try: pil_img.seek(0)
                     except EOFError: pass
@@ -2518,9 +2537,9 @@ def _fetch_emoji_img(emoji_str: str, size: int = 72):
 
         # Direct image URL
         if emoji_str.startswith("http://") or emoji_str.startswith("https://"):
-            resp = _req.get(emoji_str, timeout=5)
-            if resp.status_code == 200:
-                return Image.open(_io2.BytesIO(resp.content)).convert("RGBA").resize((size, size), Image.LANCZOS)
+            data = _fetch_url_bytes(emoji_str)
+            if data is not None:
+                return Image.open(_io2.BytesIO(data)).convert("RGBA").resize((size, size), Image.LANCZOS)
             return None
 
         # Plain text / :shortcode: with no ID - can't resolve without guild context
@@ -2537,9 +2556,9 @@ def _fetch_emoji_img(emoji_str: str, size: int = 72):
             f"https://cdn.jsdelivr.net/gh/twitter/twemoji@v14.0.2/assets/72x72/{codepoints}.png",
         ]:
             try:
-                resp = _req.get(twurl, timeout=5)
-                if resp.status_code == 200:
-                    return Image.open(_io2.BytesIO(resp.content)).convert("RGBA").resize((size, size), Image.LANCZOS)
+                data = _fetch_url_bytes(twurl)
+                if data is not None:
+                    return Image.open(_io2.BytesIO(data)).convert("RGBA").resize((size, size), Image.LANCZOS)
             except Exception:
                 continue
     except Exception as _e:
@@ -13233,6 +13252,34 @@ class PrefixCog(commands.Cog):
             except Exception as e:
                 return await ctx.send(f"❌ Sync failed: `{e}`")
         await ctx.send(f"✅ Slash commands {status}. (Global syncs can take a few minutes to appear.)")
+
+    @commands.command(name="memstats", aliases=["mem"],
+                      help="[OWNER] Memory use and cache sizes. `memstats trim` hands freed memory back to the OS first.\nUsage: memstats [trim]")
+    async def memstats(self, ctx, action: str = ""):
+        if ctx.author.id not in OWNER_IDS:
+            return await ctx.send("❌ Owner only.")
+        trimmed = ""
+        if action.lower() == "trim":
+            trimmed = " (after trim)" if await asyncio.to_thread(_mem.trim) else " (trim: Linux only)"
+
+        def mb(v):
+            return f"{v:.1f} MB" if v is not None else "n/a (not Linux)"
+
+        logos = list(_LOGO_BYTES.values())
+        careers = len(getattr(CM, "CAREER_CACHE", {})) if _CAREER_OK else "career mode off"
+        rows = [
+            ("RSS now" + trimmed, mb(_mem.rss_mb())),
+            ("Peak RSS", mb(_mem.peak_rss_mb())),
+            ("Threads", threading.active_count()),
+            ("Guilds", len(self.bot.guilds)),
+            ("Cached messages", len(self.bot.cached_messages)),
+            ("Careers cached", careers),
+            ("Image URL cache", f"{len(logos)} files, {sum(map(len, logos)) / 1048576:.1f} MB"),
+            ("Fonts cached", font_cache_entries()),
+            ("Active matches", len(active_games) + len(active_test_matches)),
+            ("Python objects", len(gc.get_objects())),
+        ]
+        await ctx.send(_mem.format_report(rows))
 
     @commands.command(name="force_load", aliases=["fl"], help="[OWNER] Reload in-memory cache from MongoDB.\nUsage: force_load")
     async def force_load(self, ctx):
