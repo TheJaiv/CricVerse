@@ -103,30 +103,40 @@ The owner handed over the "how"; these are Claude's calls.
 Order matters: A0 ships first because it saves money immediately; A1 defines the module
 layout that Project B mirrors.
 
-### A0. Memory quick wins (one small PR)
-- Dashboard env var `MALLOC_ARENA_MAX=2` (owner sets it once in Render's dashboard).
-  Fallback in code: at the very top of `bot.py`, before any threads start, call
-  `mallopt(M_ARENA_MAX=-8, 2)` through `ctypes` on Linux only, and a periodic
-  `malloc_trim(0)` task (every few minutes, Linux only). Reason: 44 `asyncio.to_thread`
-  call sites plus Pillow buffers fragment glibc arenas, so RSS climbs and never shrinks.
-- discord.py: `max_messages=None`; `member_cache_flags` reduced to what the 2 member
-  lookups need; `chunk_guilds_at_startup=False`. (Members intent is not enabled in
-  code today, so member cache is already small.)
-- Replace Flask keep-alive (`core/keep_alive.py`, separate thread + Flask) with a tiny
-  `aiohttp.web` server on the bot's own event loop (aiohttp already ships with
-  discord.py). Drops Flask from `requirements.txt`.
-- Fonts: cache `ImageFont.truetype` per (path, size) with `functools.lru_cache`
-  instead of reloading on every render (e.g. `bot.py:1837`, `bot.py:2561`, `bot.py:3143`).
-- `_fetch_emoji_img` (`bot.py:2482`): bounded LRU cache of resized emoji images, and
-  async fetch via aiohttp instead of blocking `requests`. Drop `requests` once unused
-  (5 call sites).
-- Close/`with` images opened by `Image.open`; free large intermediates after encoding.
-- Careers: stop loading the whole `careers` collection at boot
-  (`career/career_manager.py:210`); load on demand into a bounded LRU cache.
-  `all_careers()` callers move to Mongo-side queries/projections where they only need
-  a few fields (leaderboards).
-- A `cv memstats` owner command that reports RSS and cache sizes, so the owner can see
-  the effect without a shell.
+### A0. Memory quick wins (one small PR) — built on branch `a0-memory`
+What shipped (plan: `docs/superpowers/plans/2026-11-13-a0-memory-quick-wins.md`):
+- Allocator: `core/memory.py`. `tune_allocator()` is the first line of `bot.py` and
+  calls glibc `mallopt(M_ARENA_MAX=-8, 2)` before any thread starts; a `memory_trim`
+  loop calls `malloc_trim(0)` every 5 minutes. Both are Linux-only no-ops elsewhere.
+  Reason: 44 `asyncio.to_thread` call sites plus Pillow buffers fragment glibc arenas,
+  so RSS climbs and never shrinks. Owner also sets `MALLOC_ARENA_MAX=2` in the Render
+  dashboard as belt and braces (`docs/RENDER.md`).
+- discord.py: `max_messages=None` (nothing reads the message cache) and
+  `intents.typing = False`. Members intent is not enabled in code, so the member cache
+  is already small; no member-cache flags needed.
+- Keep-alive: Flask replaced by the standard library `http.server` on a daemon thread
+  (`core/keep_alive.py`); GET and HEAD on any path answer 200. Flask dropped from
+  `requirements.txt`. Chosen over an aiohttp server on the bot loop because it needs no
+  change to the startup order in `bot.py` and costs about the same.
+- Fonts: `core/fonts.py` wraps `ImageFont.truetype` with a per-thread LRU (64 fonts
+  per thread) keyed on all of Pillow's arguments; file-object fonts bypass it. Every
+  caller already uses the module attribute, so no call site changed.
+- Emoji: the bot's `_fetch_emoji_img` now goes through the owner's cached
+  `league.tournament_manager._fetch_url_bytes` (raw bytes, 512 URLs, 10-minute miss
+  cache) instead of downloading on every render. That fetcher is now the only
+  production use of `requests` (plus `tools/gateway_check.py`); making it async
+  belongs to A3.
+- `cv memstats [trim]` (alias `cv mem`), owner only: RSS, peak RSS, threads, guilds,
+  cached messages, careers cached, image URL cache size, fonts cached, active
+  matches, Python object count.
+
+Dropped from A0, with reasons:
+- Lazy careers LRU: the owner's own in-progress change made `CAREER_CACHE` the
+  authoritative in-memory store with a background snapshot writer. Evicting from it
+  would break that design, so career memory is left to the owner's version.
+- Closing `Image.open` results: Pillow frees them when the last reference goes; the
+  bigger win (fragmentation) is handled by the allocator changes. Revisit in A3 if
+  `cv memstats` still shows growth.
 
 ### A1. Split `bot.py` into cogs
 `bot.py` (19,112 lines) becomes a thin entry point. Target layout:
