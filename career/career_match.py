@@ -68,7 +68,10 @@ class ClubLobby:
         if len(self.players) >= MAX_PER_SIDE * 2:
             return False, "full"
         attrs = {k: round(sum(c["attributes"][k] for c in careers) / len(careers)) for k in CM.ATTRS}
-        n = sum(1 for p in self.players if p.get("is_bot")) + 1
+        # Lowest free number, not "bots so far + 1": after a bot is removed the
+        # count shrinks and that formula hands out an id that is still in use.
+        used = {-p["id"] - 1000 for p in self.players if p.get("is_bot")}
+        n = next(i for i in range(1, len(used) + 2) if i not in used)
         fake = {
             "username": f"Bot {n}",
             "attributes": attrs,

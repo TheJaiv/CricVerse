@@ -96,12 +96,26 @@ def injury_label(career):
     return f"{inj['type']} ({inj['matches_left']} match{'es' if inj['matches_left'] != 1 else ''})"
 
 
+# One rest day per real day. Without this, `cv rest` five times in a row healed a
+# four-match Tear and refilled fitness instantly, which made injuries cosmetic.
+REST_COOLDOWN = 20 * 3600
+
+
+def rest_cooldown_left(career, now=None):
+    """Seconds until `cv rest` may be used again (0 = ready)."""
+    ensure(career)
+    now = now or int(time.time())
+    last = career["fitness"].get("last_rest", 0)
+    return max(0, int(last + REST_COOLDOWN - now))
+
+
 def rest(career, now=None):
     """`cv rest` - skip playing to recover. Advances the recovery clock a day and
-    clears one match off an injury."""
+    clears one match off an injury. The command enforces REST_COOLDOWN."""
     ensure(career)
     now = now or int(time.time())
     f = career["fitness"]
+    f["last_rest"] = now
     f["updated"] = min(now, f.get("updated", now) - 86400)
     _apply_recovery(career, now)
     career["workload"]["matches_since_rest"] = 0

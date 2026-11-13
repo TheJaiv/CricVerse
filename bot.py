@@ -163,6 +163,14 @@ def _can_use_career(ctx):
         pass
     return False
 
+def _is_career_staff(ctx):
+    """Bot owner or an authorised admin - the people allowed to change OTHER
+    players' global career data. Server admins are deliberately not included."""
+    try:
+        return ctx.author.id in OWNER_IDS or str(ctx.author.id) in get_auth_admins()
+    except Exception:
+        return False
+
 def _is_premium(ctx):
     """Weekly/monthly perks: bot-granted premium pass, Nitro boosters, paid sub tiers, or owner."""
     try:
@@ -14427,6 +14435,10 @@ class PrefixCog(commands.Cog):
         if not _can_use_career(ctx):
             return await ctx.send(_CAREER_SOON)
         target = member or ctx.author
+        # Careers are global, so a server admin's power stops at their own server:
+        # wiping someone else's career is for the bot owner / authorised admins only.
+        if target.id != ctx.author.id and not _is_career_staff(ctx):
+            return await ctx.send("❌ Only the bot owner or an authorised admin can wipe another player's career.")
         if not CM.get_career(target.id):
             return await ctx.send(f"❌ {target.display_name} has no career to delete.")
         ok = CM.delete_career(target.id)
@@ -14438,11 +14450,10 @@ class PrefixCog(commands.Cog):
     async def grant_premium(self, ctx, member: discord.Member = None, days: int = 30):
         if not _can_use_career(ctx):
             return await ctx.send(_CAREER_SOON)
-        is_admin = (ctx.author.id in OWNER_IDS
-                    or (ctx.guild and ctx.author.guild_permissions.administrator)
-                    or str(ctx.author.id) in get_auth_admins())
-        if not is_admin:
-            return await ctx.send("❌ Admin or owner only.")
+        # Not plain server admins: premium pays global coins (weekly/monthly), so any
+        # admin of any server could otherwise mint it for themselves.
+        if not _is_career_staff(ctx):
+            return await ctx.send("❌ Bot owner or authorised admin only.")
         if member is None:
             return await ctx.send("Usage: `cv grant_premium @user [days]` — days=0 to revoke.")
         career = CM.get_career(member.id)
@@ -14718,7 +14729,7 @@ class PrefixCog(commands.Cog):
             contract["wage"] = offer["wage"]        # honour the offered terms
         CM.async_save_career(career)
         await ctx.send(f"✍️ **Signed for {contract['club']}** — **{contract['wage']}** 🪙 per match, "
-                       f"{contract['matches_left']} matches. `cv clubplay` to turn out for them.")
+                       f"{contract['matches_left']} matches. `cv cm` to turn out for them.")
 
     @commands.command(name="offers", aliases=["contracts"],
                       help="Club contract offers.\nUsage: offers")
@@ -14936,6 +14947,10 @@ class PrefixCog(commands.Cog):
         career = CM.get_career(ctx.author.id)
         if not career:
             return await ctx.send("❌ You have no career yet — `cv start_career`.")
+        wait = career_condition.rest_cooldown_left(career)
+        if wait > 0:
+            h, m = divmod(wait // 60, 60)
+            return await ctx.send(f"😴 You've already had a rest day — you can rest again in **{h}h {m}m**.")
         before = career_condition.fitness(career)
         after = career_condition.rest(career)
         CM.async_save_career(career)

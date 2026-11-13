@@ -2186,6 +2186,141 @@ async def part14b_bot_fielder():
     B.active_games.pop(9760, None)
 
 
+async def part16_regressions():
+    """Bugs found in the Nov 2026 audit - each check failed before its fix."""
+    section("PART 16 · audit regressions")
+    from career import condition as CD
+    from career import clubs as CC
+
+    # 1. Bot ids must stay unique after a bot is removed from the lobby.
+    for uid in (1601, 1602):
+        fresh(uid, name=f"Lob{uid}")
+    lob = CMATCH.ClubLobby(16001, 1601, "Lob1601", overs=2)
+    lob.add(1602, "Lob1602")
+    for _ in range(3):
+        lob.add_bot()
+    first_bot = next(p for p in lob.players if p.get("is_bot"))
+    lob.remove(first_bot["id"])
+    lob.add_bot()
+    ids = [p["id"] for p in lob.players]
+    names = [p["name"] for p in lob.players]
+    check("bot ids unique after remove + re-add", len(ids) == len(set(ids)), str(ids))
+    check("bot names unique after remove + re-add", len(names) == len(set(names)), str(names))
+
+    # 2. A reload from Mongo must not throw away progress that never reached Mongo.
+    c = fresh(1610, name="Reload", coins=100)
+    col = FAKE_DB["careers"]
+    real_replace = col.replace_one
+    def broken_replace(q, doc, upsert=False):
+        raise RuntimeError("mongo down")
+    col.replace_one = broken_replace
+    try:
+        c["coins"] = 999
+        CM.async_save_career(c)          # write fails: Mongo still says 100
+    finally:
+        col.replace_one = real_replace
+    CM.load_careers()
+    check("reload keeps unsynced progress", CM.get_career(1610)["coins"] == 999,
+          str(CM.get_career(1610)["coins"]))
+    check("reload does not detach the cached object", CM.get_career(1610) is c)
+
+    # Saves are snapshots: later in-memory edits do not leak into the stored doc.
+    c2 = fresh(1611, name="Snap", coins=5)
+    c2["coins"] = 777                    # not saved
+    check("saved doc is a snapshot", col.docs["1611"]["coins"] == 5, str(col.docs["1611"]["coins"]))
+
+    # Leaderboard reads come from the warm cache once it is loaded - no Mongo scan.
+    calls = {"n": 0}
+    real_find = col.find
+    def counting_find(q=None):
+        calls["n"] += 1
+        return real_find(q)
+    col.find = counting_find
+    try:
+        CM.all_careers()
+    finally:
+        col.find = real_find
+    check("all_careers uses the warm cache", calls["n"] == 0, f"{calls['n']} Mongo scans")
+
+    # 3. `cv rest` has a cooldown - spamming it must not heal fitness or injuries.
+    class _Author:
+        def __init__(self, uid, admin=False):
+            self.id = uid
+            self.name = self.display_name = self.mention = f"u{uid}"
+            class P: administrator = admin
+            self.guild_permissions = P()
+    class _Guild:
+        id = 4243
+    class _Ctx:
+        def __init__(self, uid, admin=False):
+            self.author = _Author(uid, admin)
+            self.guild = _Guild()
+            self.channel = FChannel(16100)
+            self.sent = []
+            self.bot = None
+        async def send(self, content=None, **kw):
+            self.sent.append((content, kw))
+            return FMessage(self.channel, content)
+    class _Bot:
+        def get_user(self, uid): return None
+
+    cog = B.PrefixCog(_Bot())
+    owner = _Ctx(B.ADMIN_DISCORD_ID)
+    hurt = fresh(B.ADMIN_DISCORD_ID, name="Hurt")
+    CD.ensure(hurt)
+    hurt["fitness"]["injury"] = {"type": "Tear", "matches_left": 4, "ceiling": 70,
+                                 "since": int(B._time.time()) if hasattr(B, "_time") else 0}
+    hurt["fitness"]["value"] = 30
+    for _ in range(5):
+        await B.PrefixCog.rest_cmd.callback(cog, owner)
+    hurt = CM.get_career(B.ADMIN_DISCORD_ID)
+    check("rest spam cannot clear a 4-match injury",
+          (hurt["fitness"].get("injury") or {}).get("matches_left", 0) == 3,
+          str(hurt["fitness"].get("injury")))
+    check("rest spam is told about the cooldown",
+          any("rest" in str(m).lower() and ("again" in str(m).lower() or "cooldown" in str(m).lower())
+              for m, _ in owner.sent[1:]), str(owner.sent[-1][0]))
+
+    # 4. Admin-only career tools must not be usable by a plain guild admin.
+    victim = fresh(1620, name="Victim", coins=50)
+    class _Member:
+        id = 1620
+        display_name = mention = "Victim"
+    gadmin = _Ctx(1621, admin=True)              # passes the beta gate, not staff
+    await B.PrefixCog.delete_career.callback(cog, gadmin, _Member())
+    check("guild admin cannot wipe someone else's career", CM.get_career(1620) is not None)
+    fresh(1621, name="GAdmin")
+    gadmin2 = _Ctx(1621, admin=True)
+    class _Self:
+        id = 1621
+        display_name = mention = "GAdmin"
+    await B.PrefixCog.grant_premium.callback(cog, gadmin2, _Self(), 3650)
+    check("guild admin cannot grant themselves global premium",
+          not CM.career_is_premium(CM.get_career(1621)))
+
+    # 5. The signing message points at a command that exists.
+    import inspect
+    check("sign hint names a real command", "cv clubplay" not in inspect.getsource(B.PrefixCog.sign_cmd.callback))
+
+    # 6. Team logos are fetched once, not on every table render.
+    import league.tournament_manager as TM
+    hits = {"n": 0}
+    class _Resp:
+        status_code = 200
+        content = b""
+    def fake_get(url, timeout=5):
+        hits["n"] += 1
+        return _Resp()
+    real_get = TM.requests.get
+    TM.requests.get = fake_get
+    try:
+        for _ in range(3):
+            TM._fetch_emoji_img("<:logo:123456789>", 40)
+    finally:
+        TM.requests.get = real_get
+    check("logo fetch is cached", hits["n"] == 1, f"{hits['n']} HTTP calls")
+
+
 def main():
     random.seed(42)
     part1()
@@ -2206,6 +2341,7 @@ def main():
     part14_fielding()
     asyncio.run(part14b_bot_fielder())
     asyncio.run(part15_innings_end_order())
+    asyncio.run(part16_regressions())
     if os.environ.get("STRESS", "1") == "1":
         asyncio.run(part5_stress(int(os.environ.get("STRESS_N", "8"))))
 

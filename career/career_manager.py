@@ -17,6 +17,8 @@ A career is GLOBAL (one identity per Discord user across every server).
 import time
 import random
 import datetime
+import copy
+import threading
 from threading import Thread
 
 from core.subscription_manager import _get_db
@@ -203,27 +205,52 @@ def refresh_ovr(career: dict):
 
 
 # Persistence
+#
+# The in-memory cache is the source of truth while the bot runs; Mongo is the
+# durable copy. Three rules keep the two from fighting:
+#   * a save writes a deep-copied SNAPSHOT, through a single writer, so writes land
+#     in order and never serialise a dict the event loop is mutating;
+#   * a reload never clears the cache, and skips any career with a write that is
+#     queued, landed after the read began, or failed - Mongo is older than memory
+#     for those, and copying it back would erase coins/upgrades;
+#   * once a full load has succeeded, a cache miss means "no career" - no blocking
+#     Mongo lookup on the event loop.
+_PENDING = {}                # uid -> snapshot waiting to be written
+_PENDING_LOCK = threading.Lock()
+_WRITE_LOCK = threading.Lock()   # one writer at a time; reload holds it while reading
+_SAVE_SEQ = {}               # uid -> bumped on every save/delete
+_UNSYNCED = set()            # uids whose last write failed
+_FULLY_LOADED = False
+
+
 def load_careers():
+    """Refresh the cache from Mongo (picks up manual edits) without losing anything
+    that is newer in memory. Safe to call from a worker thread."""
+    global _FULLY_LOADED
     try:
         col = _get_db()["careers"]
-        CAREER_CACHE.clear()
-        for doc in col.find({}):
-            CAREER_CACHE[doc["_id"]] = migrate(doc)
-        print(f"Loaded {len(CAREER_CACHE)} career(s) from MongoDB!")
+        with _WRITE_LOCK:                     # no write can land mid-read
+            with _PENDING_LOCK:
+                seq0 = dict(_SAVE_SEQ)
+            docs = list(col.find({}))
+        with _PENDING_LOCK:
+            busy = set(_PENDING) | set(_UNSYNCED)
+            busy |= {u for u, s in _SAVE_SEQ.items() if seq0.get(u) != s}
+        for doc in docs:
+            if doc["_id"] not in busy:
+                CAREER_CACHE[doc["_id"]] = migrate(doc)
+        _FULLY_LOADED = True
+        print(f"Loaded {len(docs)} career(s) from MongoDB!")
     except Exception as e:
         print(f"Career load error: {e}")
 
 
 def all_careers():
-    """Return every career doc (loads the full collection from Mongo into cache)."""
-    try:
-        docs = list(_get_db()["careers"].find({}))
-        for d in docs:
-            CAREER_CACHE[d["_id"]] = migrate(d)
-        return docs
-    except Exception as e:
-        print(f"all_careers error: {e}")
-        return list(CAREER_CACHE.values())
+    """Every career. Served from the warm cache; only scans Mongo if the boot load
+    never succeeded."""
+    if not _FULLY_LOADED:
+        load_careers()
+    return list(CAREER_CACHE.values())
 
 
 def migrate(career):
@@ -253,6 +280,8 @@ def get_career(user_id):
     uid = str(user_id)
     if uid in CAREER_CACHE:
         return migrate(CAREER_CACHE[uid])
+    if _FULLY_LOADED:
+        return None
     try:
         doc = _get_db()["careers"].find_one({"_id": uid})
         if doc:
@@ -272,17 +301,46 @@ def save_career(career: dict):
         return False
 
 
+def _flush_pending():
+    """Write queued snapshots. Only one flusher writes at a time and it drains the
+    queue, so the newest snapshot of a career is always the last one written."""
+    with _WRITE_LOCK:
+        while True:
+            with _PENDING_LOCK:
+                if not _PENDING:
+                    return
+                uid, snap = _PENDING.popitem()
+            ok = save_career(snap)
+            with _PENDING_LOCK:
+                if ok:
+                    _UNSYNCED.discard(uid)
+                elif uid not in _PENDING:      # a newer snapshot will retry anyway
+                    _UNSYNCED.add(uid)
+
+
 def async_save_career(career: dict):
-    CAREER_CACHE[career["_id"]] = career
-    Thread(target=save_career, args=(career,)).start()
+    uid = career["_id"]
+    CAREER_CACHE[uid] = career
+    snap = copy.deepcopy(career)
+    with _PENDING_LOCK:
+        _PENDING[uid] = snap
+        _SAVE_SEQ[uid] = _SAVE_SEQ.get(uid, 0) + 1
+    t = Thread(target=_flush_pending)
+    t.daemon = True
+    t.start()
 
 
 def delete_career(user_id):
     """Completely remove a user's career (cache + Mongo). Returns True if one existed."""
     uid = str(user_id)
     existed = CAREER_CACHE.pop(uid, None) is not None
+    with _PENDING_LOCK:
+        _PENDING.pop(uid, None)            # a queued save must not resurrect it
+        _UNSYNCED.discard(uid)
+        _SAVE_SEQ[uid] = _SAVE_SEQ.get(uid, 0) + 1
     try:
-        res = _get_db()["careers"].delete_one({"_id": uid})
+        with _WRITE_LOCK:
+            res = _get_db()["careers"].delete_one({"_id": uid})
         return existed or res.deleted_count > 0
     except Exception as e:
         print(f"delete_career error: {e}")

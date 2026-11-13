@@ -6,6 +6,7 @@ import difflib
 import io
 import re
 import random
+import time
 import requests
 from PIL import Image, ImageDraw, ImageFont
 import asyncio
@@ -83,6 +84,36 @@ def assign_tournament_conditions(tourney):
             m["pitch"], m["weather"] = pick_conditions(ko)
 
 
+# Logo bytes by URL. Every points table / bracket render used to re-download every
+# team's logo with a blocking requests.get on the event loop - 10+ HTTP calls per
+# image, each able to stall the whole bot for up to 5s. Successes are kept; a miss
+# is remembered for 10 minutes so a dead link doesn't cost 5s on every render.
+_LOGO_BYTES = {}
+_LOGO_MISS = {}
+_LOGO_MISS_TTL = 600
+_LOGO_CACHE_MAX = 512
+
+
+def _fetch_url_bytes(url: str):
+    hit = _LOGO_BYTES.get(url)
+    if hit is not None:
+        return hit
+    if time.time() - _LOGO_MISS.get(url, 0) < _LOGO_MISS_TTL:
+        return None
+    try:
+        r = requests.get(url, timeout=5)
+        if r.status_code == 200:
+            if len(_LOGO_BYTES) >= _LOGO_CACHE_MAX:
+                _LOGO_BYTES.pop(next(iter(_LOGO_BYTES)))
+            _LOGO_BYTES[url] = r.content
+            _LOGO_MISS.pop(url, None)
+            return r.content
+    except Exception:
+        pass
+    _LOGO_MISS[url] = time.time()
+    return None
+
+
 def _fetch_emoji_img(emoji_str: str, size: int = 40):
     if not emoji_str:
         return None
@@ -98,13 +129,13 @@ def _fetch_emoji_img(emoji_str: str, size: int = 40):
             return None
     # Direct image URL (PNG/JPG logo upload)
     if s.startswith("http://") or s.startswith("https://"):
-        try:
-            r = requests.get(s, timeout=5)
-            if r.status_code == 200:
-                img = Image.open(io.BytesIO(r.content)).convert("RGBA")
+        data = _fetch_url_bytes(s)
+        if data:
+            try:
+                img = Image.open(io.BytesIO(data)).convert("RGBA")
                 return img.resize((size, size), Image.LANCZOS)
-        except Exception:
-            pass
+            except Exception:
+                pass
         return None
     m = re.match(r'<(a?):(\w+):(\d+)>', s)
     if m:
@@ -120,13 +151,13 @@ def _fetch_emoji_img(emoji_str: str, size: int = 40):
         if not codepoints:
             return None
         url = f"https://cdn.jsdelivr.net/gh/twitter/twemoji@v14.0.2/assets/72x72/{codepoints}.png"
-    try:
-        r = requests.get(url, timeout=5)
-        if r.status_code == 200:
-            img = Image.open(io.BytesIO(r.content)).convert("RGBA")
+    data = _fetch_url_bytes(url)
+    if data:
+        try:
+            img = Image.open(io.BytesIO(data)).convert("RGBA")
             return img.resize((size, size), Image.LANCZOS)
-    except Exception:
-        pass
+        except Exception:
+            pass
     return None
 
 def get_server_tournament(server_id: str):
