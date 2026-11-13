@@ -1,5 +1,11 @@
 from core.memory import tune_allocator
 tune_allocator()   # cap glibc malloc arenas before any thread starts (Linux only)
+import sys as _sys
+if __name__ == "__main__":
+    # `python bot.py` runs this file as __main__. Code in league/ and core/ does
+    # lazy `from bot import X`; without this alias that would load a second copy
+    # of the whole bot (a second CricketBot, empty match registries).
+    _sys.modules.setdefault("bot", _sys.modules[__name__])
 from core import memory as _mem
 from core.fonts import font_cache_entries
 import discord

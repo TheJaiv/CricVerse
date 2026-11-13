@@ -1,0 +1,50 @@
+"""Checks that the bot module exists once per process.
+
+Render starts the bot with `python bot.py`, so the running file is the module
+`__main__`, not `bot`. Code in league/ and core/ does lazy `from bot import X`;
+without an alias that import loads a second copy of the whole bot (a second
+CricketBot, and empty match registries that live matches never reach).
+
+Run: python3 tools/entry_test.py
+"""
+import os
+import runpy
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+os.chdir(ROOT)
+os.environ.setdefault("CRICVERSE_STATS_LOCAL_ONLY", "1")
+os.environ["MONGO_URI"] = ""
+os.environ.pop("DISCORD_TOKEN", None)   # the __main__ block then exits without connecting
+os.environ.pop("PORT", None)            # and does not start the health server
+
+PASS = FAIL = 0
+
+
+def ok(cond, label):
+    global PASS, FAIL
+    if cond:
+        PASS += 1
+        print(f"  ok   {label}")
+    else:
+        FAIL += 1
+        print(f"  FAIL {label}")
+
+
+# Run bot.py the way `python bot.py` does: as __main__, from its file path.
+saved_main = sys.modules["__main__"]
+g = runpy.run_path(os.path.join(ROOT, "bot.py"), run_name="__main__")
+sys.modules["__main__"] = saved_main
+
+import bot  # noqa: E402  (what a lazy `from bot import X` gets)
+
+ok(bot.active_games is g["active_games"], "`import bot` gives the running module's active_games")
+ok(bot.bot is g["bot"], "`import bot` gives the running CricketBot, not a second one")
+from bot import _match_max_wickets  # noqa: E402
+ok(_match_max_wickets is g["_match_max_wickets"], "`from bot import` resolves to the running module")
+
+if FAIL:
+    print(f"{PASS} passed, {FAIL} failed")
+    sys.exit(1)
+print(f"ALL {PASS} CHECKS PASSED")
