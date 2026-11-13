@@ -39,10 +39,17 @@ sys.modules["__main__"] = saved_main
 
 import bot  # noqa: E402  (what a lazy `from bot import X` gets)
 
-ok(bot.active_games is g["active_games"], "`import bot` gives the running module's active_games")
-ok(bot.bot is g["bot"], "`import bot` gives the running CricketBot, not a second one")
+
+def running(name):
+    """A name as the running bot.py sees it: its own global, or through the
+    module __getattr__ that reaches into the cricverse package."""
+    return g[name] if name in g else g["__getattr__"](name)
+
+
+ok(bot.active_games is running("active_games"), "`import bot` gives the running module's active_games")
+ok(bot.bot is running("bot"), "`import bot` gives the running CricketBot, not a second one")
 from bot import _match_max_wickets  # noqa: E402
-ok(_match_max_wickets is g["_match_max_wickets"], "`from bot import` resolves to the running module")
+ok(_match_max_wickets is running("_match_max_wickets"), "`from bot import` resolves to the running module")
 
 if FAIL:
     print(f"{PASS} passed, {FAIL} failed")

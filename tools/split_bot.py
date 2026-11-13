@@ -43,7 +43,7 @@ from dataclasses import dataclass, field
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # The one-file bot.py the checked-in cricverse package was generated from.
-SOURCE_COMMIT = ""
+SOURCE_COMMIT = "1c687edfb2af23b74c34106e665aec4c0b1b53ab"
 
 PACKAGE = "cricverse"
 COG_CLASS = "PrefixCog"

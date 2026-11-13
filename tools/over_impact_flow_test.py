@@ -18,6 +18,15 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import bot as B
 
+
+def patch_everywhere(name, value):
+    """bot.py is split into the cricverse package and each module reads its own
+    copy of a name it imported, so a patch is set on every module holding it."""
+    for mod_name, mod in list(sys.modules.items()):
+        if mod is not None and (mod_name == "cricverse" or mod_name.startswith("cricverse.")) \
+                and name in vars(mod):
+            setattr(mod, name, value)
+
 PASS, FAIL = [], []
 
 
@@ -217,11 +226,11 @@ async def t_step_bbb():
             if balls["n"] == 8:      # mid-way through the 2nd over
                 match._step_over = True
             return r
-        B.execute_ball_math = counting_exec
+        patch_everywhere("execute_ball_math", counting_exec)
         try:
             await B.loop_current_innings_bbb(ch, m)
         finally:
-            B.execute_ball_math = orig_exec
+            patch_everywhere("execute_ball_math", orig_exec)
     finally:
         B.asyncio.sleep = real_sleep
 
@@ -344,13 +353,13 @@ async def t_human_prompt_timeout():
     arm_rule1(inn)
 
     orig = B.AI_IMPACT_DECIDE_SECS
-    B.AI_IMPACT_DECIDE_SECS = 0.3
+    patch_everywhere("AI_IMPACT_DECIDE_SECS", 0.3)
     try:
         t0 = asyncio.get_event_loop().time()
         await B.run_over_break_impact(ch, m, inn)
         elapsed = asyncio.get_event_loop().time() - t0
     finally:
-        B.AI_IMPACT_DECIDE_SECS = orig
+        patch_everywhere("AI_IMPACT_DECIDE_SECS", orig)
 
     check("prompt timeout: waited for the manager", 0.25 <= elapsed < 2.0, f"elapsed={elapsed:.2f}s")
     check("prompt timeout: no swap made", m.t1_impact_used is False)
@@ -369,7 +378,7 @@ async def t_human_prompt_edit():
     arm_rule1(inn)
 
     orig = B.AI_IMPACT_DECIDE_SECS
-    B.AI_IMPACT_DECIDE_SECS = 0.3
+    patch_everywhere("AI_IMPACT_DECIDE_SECS", 0.3)
     holder = {}
 
     async def clicker():
@@ -394,7 +403,7 @@ async def t_human_prompt_edit():
         await B.run_over_break_impact(ch, m, inn)
         await task
     finally:
-        B.AI_IMPACT_DECIDE_SECS = orig
+        patch_everywhere("AI_IMPACT_DECIDE_SECS", orig)
 
     check("prompt edit: manual picker opened", isinstance(holder.get("edit_view"), B.ImpactPlayerSelectView))
     check("prompt edit: over waited past the decide window", holder.get("waited_past_window") is True)
@@ -413,7 +422,7 @@ async def t_prompt_owner_only():
     arm_rule1(inn)
 
     orig = B.AI_IMPACT_DECIDE_SECS
-    B.AI_IMPACT_DECIDE_SECS = 0.6
+    patch_everywhere("AI_IMPACT_DECIDE_SECS", 0.6)
     outsider = {}
 
     async def clicker():
@@ -432,7 +441,7 @@ async def t_prompt_owner_only():
         await B.run_over_break_impact(ch, m, inn)
         await task
     finally:
-        B.AI_IMPACT_DECIDE_SECS = orig
+        patch_everywhere("AI_IMPACT_DECIDE_SECS", orig)
 
     check("prompt access: opponent is refused", outsider.get("allowed") is False)
     check("prompt access: own manager is allowed", outsider.get("owner_allowed") is True)
@@ -514,7 +523,7 @@ async def t_endmatch_during_prompt():
     arm_rule1(inn)
 
     orig = B.AI_IMPACT_DECIDE_SECS
-    B.AI_IMPACT_DECIDE_SECS = 0.3
+    patch_everywhere("AI_IMPACT_DECIDE_SECS", 0.3)
     balls_at_kill = {}
 
     async def killer():
@@ -529,7 +538,7 @@ async def t_endmatch_during_prompt():
         await B.loop_current_innings_simulation(ch, m)
         await task
     finally:
-        B.AI_IMPACT_DECIDE_SECS = orig
+        patch_everywhere("AI_IMPACT_DECIDE_SECS", orig)
 
     check("endmatch: sim stopped", B.active_games.get(ch.id) is None)
     check("endmatch: no further balls bowled after the kill",

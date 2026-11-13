@@ -100,7 +100,7 @@ open(os.path.join(OUT, "tbecs_bracket_test.png"), "wb").write(generate_tbecs_bra
 # scorecard: full fake match data through the from_data bridge
 from core.subscription_manager import DB_CACHE
 DB_CACHE["tournaments"] = [t]
-from bot import generate_tbecs_scorecard_from_data
+from cricverse.render.tbecs import generate_tbecs_scorecard_from_data
 
 def _bats(prefix, total):
     out, left = [], total

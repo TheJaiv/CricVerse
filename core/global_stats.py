@@ -495,7 +495,7 @@ def _lo_team_innings(match):
     low-eligible only if it actually finished - all out, or every over bowled -
     so a chase won at 51/2 never lands on the lowest-total board."""
     try:
-        from bot import _match_max_wickets
+        from cricverse.models.match import _match_max_wickets
         max_w = _match_max_wickets(match)
     except Exception:
         max_w = getattr(match, "max_wickets", 10)

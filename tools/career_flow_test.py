@@ -288,9 +288,23 @@ def part3():
 
 # PART 4: bot.py headless flows
 import bot as B
+from cricverse.cogs.base import PrefixCogBase
+from cricverse.cogs.career import CareerCog
 
-B.increment_match_count = lambda fmt: 1
-B.get_match_counts = lambda: {"t20": 1, "odi": 1, "test": 1}
+
+def patch_everywhere(name, value):
+    """bot.py is split into the cricverse package and each module reads its own
+    copy of a name it imported, so a patch is set on every module holding it."""
+    for mod_name, mod in list(sys.modules.items()):
+        if mod is not None and (mod_name == "cricverse" or mod_name.startswith("cricverse.")) \
+                and name in vars(mod):
+            setattr(mod, name, value)
+
+
+PREFIX_COGS = PrefixCogBase.__subclasses__()   # every prefix-command cog class
+
+patch_everywhere("increment_match_count", lambda fmt: 1)
+patch_everywhere("get_match_counts", lambda: {"t20": 1, "odi": 1, "test": 1})
 
 class FUser:
     def __init__(self, uid, name):
@@ -1042,23 +1056,20 @@ async def part7_access_and_admin():
 
     # the gate must not be dead code: flipping the public flag reopens it
     _saved = B.CAREER_PUBLIC
-    B.CAREER_PUBLIC = True
+    patch_everywhere("CAREER_PUBLIC", True)
     check("public flag reopens the mode", B._can_use_career(rando) is True)
-    B.CAREER_PUBLIC = _saved
+    patch_everywhere("CAREER_PUBLIC", _saved)
     check("flag restored", B._can_use_career(rando) is False)
 
     # kill switch still wins over everything
     _mode = B.CAREER_MODE_ENABLED
-    B.CAREER_MODE_ENABLED = False
+    patch_everywhere("CAREER_MODE_ENABLED", False)
     check("CAREER_MODE=0 blocks even the owner", B._can_use_career(owner) is False)
-    B.CAREER_MODE_ENABLED = _mode
+    patch_everywhere("CAREER_MODE_ENABLED", _mode)
 
     # every career command must be behind the gate
     import inspect
-    cog = None
-    for c in (B.PrefixCog,):
-        cog = c
-    src = inspect.getsource(cog)
+    src = "\n".join(inspect.getsource(c) for c in PREFIX_COGS)
     career_cmds = ["start_career", "profile", "stats", "debut", "daily", "quests", "scenario",
                    "balance", "upgrade", "create_match", "joinmatch", "startmatch"]
     missing = [n for n in career_cmds
@@ -1071,7 +1082,7 @@ async def part7_access_and_admin():
     # the harness never does - so a duplicate slipped through every test and would
     # have taken the whole bot down at startup.
     import re as _re
-    _src = inspect.getsource(B.PrefixCog)
+    _src = src
     _pat = _re.compile(r'@commands\.command\(\s*name="(\w+)"(?:,\s*aliases=(\[[^\]]*\]))?', _re.S)
     _names, _dupes = {}, []
     for _m in _pat.finditer(_src):
@@ -1092,9 +1103,9 @@ async def part7_access_and_admin():
     class FBot:
         def get_user(self, uid): return None
 
-    cog_inst = B.PrefixCog(FBot())
+    cog_inst = CareerCog(FBot())
     owner.bot = FBot()
-    await B.PrefixCog.all_ratings.callback(cog_inst, owner)
+    await CareerCog.all_ratings.callback(cog_inst, owner)
     blob = "\n".join(str(c) for c, _ in owner.sent if c)
     check("dump lists the careers", "DumpA" in blob and "DumpB" in blob, blob[:200])
     check("dump reports a summary", "careers" in blob and "avg OVR" in blob)
@@ -1103,7 +1114,7 @@ async def part7_access_and_admin():
 
     denied = FCtx(500125)
     denied.bot = FBot()
-    await B.PrefixCog.all_ratings.callback(cog_inst, denied)
+    await CareerCog.all_ratings.callback(cog_inst, denied)
     check("dump is owner-only", any("Owner-only" in str(c) for c, _ in denied.sent))
 
 
@@ -2267,7 +2278,7 @@ async def part16_regressions():
     class _Bot:
         def get_user(self, uid): return None
 
-    cog = B.PrefixCog(_Bot())
+    cog = CareerCog(_Bot())
     owner = _Ctx(B.ADMIN_DISCORD_ID)
     hurt = fresh(B.ADMIN_DISCORD_ID, name="Hurt")
     CD.ensure(hurt)
@@ -2275,7 +2286,7 @@ async def part16_regressions():
                                  "since": int(B._time.time()) if hasattr(B, "_time") else 0}
     hurt["fitness"]["value"] = 30
     for _ in range(5):
-        await B.PrefixCog.rest_cmd.callback(cog, owner)
+        await CareerCog.rest_cmd.callback(cog, owner)
     hurt = CM.get_career(B.ADMIN_DISCORD_ID)
     check("rest spam cannot clear a 4-match injury",
           (hurt["fitness"].get("injury") or {}).get("matches_left", 0) == 3,
@@ -2290,20 +2301,20 @@ async def part16_regressions():
         id = 1620
         display_name = mention = "Victim"
     gadmin = _Ctx(1621, admin=True)              # passes the beta gate, not staff
-    await B.PrefixCog.delete_career.callback(cog, gadmin, _Member())
+    await CareerCog.delete_career.callback(cog, gadmin, _Member())
     check("guild admin cannot wipe someone else's career", CM.get_career(1620) is not None)
     fresh(1621, name="GAdmin")
     gadmin2 = _Ctx(1621, admin=True)
     class _Self:
         id = 1621
         display_name = mention = "GAdmin"
-    await B.PrefixCog.grant_premium.callback(cog, gadmin2, _Self(), 3650)
+    await CareerCog.grant_premium.callback(cog, gadmin2, _Self(), 3650)
     check("guild admin cannot grant themselves global premium",
           not CM.career_is_premium(CM.get_career(1621)))
 
     # 5. The signing message points at a command that exists.
     import inspect
-    check("sign hint names a real command", "cv clubplay" not in inspect.getsource(B.PrefixCog.sign_cmd.callback))
+    check("sign hint names a real command", "cv clubplay" not in inspect.getsource(CareerCog.sign_cmd.callback))
 
     # 6. Team logos are fetched once, not on every table render.
     import league.tournament_manager as TM

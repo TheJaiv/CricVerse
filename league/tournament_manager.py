@@ -269,7 +269,7 @@ def _team_has_live_match(team_name):
     NEW name) - on_tournament_match_complete would then fail to match the live
     winner name against m_data['team1']/['team2'], corrupting that result."""
     try:
-        from bot import active_games
+        from cricverse.state import active_games
     except Exception:
         return False
     for m in active_games.values():
@@ -283,7 +283,7 @@ def _channel_busy_msg(cid):
     bot.py holds the activity registries; imported lazily because bot.py imports this
     module (TournamentCog) at startup, so a top-level import would be circular."""
     try:
-        from bot import _channel_busy_msg as _busy
+        from cricverse.guards import _channel_busy_msg as _busy
     except Exception:
         return None
     return _busy(cid)
@@ -3978,7 +3978,8 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
             color=discord.Color.orange()
         )
         embed.set_footer(text=tourney["name"])
-        from bot import reconstruct_scorecard_data, generate_scorecard_from_data, build_stored_scorecard_embeds
+        from cricverse.render.scorecard import reconstruct_scorecard_data, build_stored_scorecard_embeds
+        from cricverse.render.full_scorecard import generate_scorecard_from_data
         full_data = reconstruct_scorecard_data(tourney, m)
         if full_data:
             await interaction.response.defer()
@@ -3987,7 +3988,7 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
                 img_buf = None
                 if tourney.get("tournament_type") == "tbecs":
                     try:
-                        from bot import generate_tbecs_scorecard_from_data
+                        from cricverse.render.tbecs import generate_tbecs_scorecard_from_data
                         img_buf = generate_tbecs_scorecard_from_data(full_data)
                     except Exception as _te:
                         print(f"TBECS card failed for match {match_id}, using generic: {_te}")
@@ -4409,7 +4410,9 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
             try:
                 sc_ch = self.bot.get_channel(int(sc_ch_id))
                 if sc_ch:
-                    from bot import reconstruct_scorecard_data, generate_scorecard_from_data, generate_ccodi_scorecard_from_data
+                    from cricverse.render.scorecard import reconstruct_scorecard_data
+                    from cricverse.render.full_scorecard import generate_scorecard_from_data
+                    from cricverse.render.ccodi import generate_ccodi_scorecard_from_data
                     _full = reconstruct_scorecard_data(tourney, m_data)
                     if _full:
                         _buf = None
@@ -4422,7 +4425,7 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
                             # Branded-only gallery: a failed TBECS render skips the post
                             # rather than dropping a generic card into the channel.
                             try:
-                                from bot import generate_tbecs_scorecard_from_data
+                                from cricverse.render.tbecs import generate_tbecs_scorecard_from_data
                                 _buf = generate_tbecs_scorecard_from_data(_full)
                             except Exception as _ce:
                                 print(f"TBECS gallery card failed, skipping post: {_ce}")
