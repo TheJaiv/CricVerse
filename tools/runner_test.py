@@ -74,6 +74,33 @@ def test_env_is_sandboxed(d):
                 os.environ[k] = v
 
 
+def _with_env(values, fn):
+    saved = {k: os.environ.get(k) for k in values}
+    os.environ.update(values)
+    try:
+        return fn()
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def test_other_secrets_are_removed(d):
+    fake(d, "sec", "import os\nassert 'MONGO_PASSWORD' not in os.environ\n"
+                   "assert 'DISCORD_CLIENT_SECRET' not in os.environ\nassert os.environ['MONGO_URI'] == ''")
+    r = _with_env({"MONGO_PASSWORD": "real", "DISCORD_CLIENT_SECRET": "real"},
+                  lambda: RT.run_suite(d / "sec_test.py", 30))
+    ok(r.passed, "every other MONGO_* and DISCORD_* variable is removed")
+
+
+def test_asserts_cannot_be_switched_off(d):
+    fake(d, "opt", "assert False, 'a failing check'")
+    r = _with_env({"PYTHONOPTIMIZE": "1"}, lambda: RT.run_suite(d / "opt_test.py", 30))
+    ok(not r.passed, "PYTHONOPTIMIZE in the parent does not turn a failing assert into a pass")
+
+
 def test_runs_from_repo_root(d):
     fake(d, "cwd", f"import os\nassert os.getcwd() == {str(RT.REPO_ROOT)!r}")
     ok(RT.run_suite(d / "cwd_test.py", 30).passed, "suite runs from repo root")
@@ -82,7 +109,8 @@ def test_runs_from_repo_root(d):
 def main():
     for test in (test_discovers_all_suites_sorted, test_pass_and_fail, test_hang_is_killed,
                  test_no_suites_is_an_error, test_import_error_fails_with_traceback,
-                 test_env_is_sandboxed, test_runs_from_repo_root):
+                 test_env_is_sandboxed, test_other_secrets_are_removed,
+                 test_asserts_cannot_be_switched_off, test_runs_from_repo_root):
         with tempfile.TemporaryDirectory() as tmp:
             test(Path(tmp))
     print(f"\nALL {PASS} CHECKS PASSED")

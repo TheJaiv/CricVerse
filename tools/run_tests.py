@@ -62,8 +62,16 @@ def _text(data) -> str:
     return data
 
 
+def _suite_env() -> dict:
+    # Drop every other database or Discord secret, and PYTHONOPTIMIZE, which
+    # would strip the asserts most suites use to report a failure.
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith(("MONGO_", "DISCORD_")) and k != "PYTHONOPTIMIZE"}
+    return {**env, **_SANDBOX_ENV}
+
+
 def run_suite(path: Path, timeout: float) -> SuiteResult:
-    env = {**os.environ, **_SANDBOX_ENV}
+    env = _suite_env()
     start = time.monotonic()
     try:
         proc = subprocess.run(

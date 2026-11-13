@@ -2,12 +2,20 @@ name: tests
 
 # Runs every tools/*_test.py suite through tools/run_tests.py.
 # Skips pushes that only touch Markdown, docs/ or the graphify output.
+# Pushes run on main only; other branches are tested through their pull
+# request, so one push never pays for two runs.
 on:
   push:
+    branches: [main]
     paths-ignore: ["**.md", "docs/**", "graphify-out/**"]
   pull_request:
     paths-ignore: ["**.md", "docs/**", "graphify-out/**"]
   workflow_dispatch:
+
+# Tests only read the code. The token cannot push, so nothing a test or a
+# package install runs can change main (which Render deploys).
+permissions:
+  contents: read
 
 # A newer push to the same branch cancels the older run (saves Actions minutes).
 concurrency:
@@ -20,6 +28,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
