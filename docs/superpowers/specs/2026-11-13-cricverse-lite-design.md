@@ -164,6 +164,32 @@ each move. Test suites that import `bot` keep working via re-exports in `bot.py`
 they are pointed at the new modules. Existing `league/`, `career/`, `engine/`, `core/`
 packages stay where they are.
 
+As built: one generated move instead of one cog per PR. `tools/split_bot.py` reads
+the one-file `bot.py` from git and writes `cricverse/` (31 modules by a table of
+anchor names, plus 8 files under `cogs/`) and a 242-line `bot.py`; no line inside a function
+or class changed except two rewrites (`add_cog(PrefixCog(self))` becomes
+`add_prefix_cogs(self)`, and the optimizer worker path climbs to the repo root). It is
+tested on fake sources (`tools/split_bot_test.py`, 24 tests) and `--check` confirms
+the tree matches its output. Layout differs from the target above: `render/` has
+`embeds`, `scorecard`, `full_scorecard`, `emoji`, `themes`, `ccodi`, `tbecs` (fonts
+were already in `core/fonts.py`); views are `lobby`, `setup`, `over_hub`,
+`global_board`; match flow is `match/flow.py`; the rest are feature modules
+(`cricverse/README.md` has the table). `TournamentCog` stays in
+`league/tournament_manager.py`. `PrefixCog` became `PrefixCogBase` (helpers and
+`cog_after_invoke`, no commands or listeners, because discord.py collects them across
+base classes) and six cogs by top-level command: Admin, Match, Stats, Draft, Career,
+TournamentPrefix. Modules import earlier modules at the top and bind later modules'
+names in a generated `_bind_later_names()` that `cricverse/__init__.py` calls after
+loading all of them in the old file order (imports at the bottom of each module fail
+when a later module is still loading). `bot.X` still works through a module
+`__getattr__` over a name table. Found on the way: under `python bot.py` the lazy
+`from bot import` in `core/` and `league/` loaded a second copy of the whole bot, so
+the tournament channel-busy and rename-during-match guards never saw live matches;
+fixed with a `sys.modules` alias (`tools/entry_test.py`), and those imports now point
+at `cricverse.*`. `tools/command_registry_test.py` checks every prefix command (185),
+slash command (38), event and listener against a snapshot. Import memory with warm
+bytecode: 79.6 MB one-file, 78.9 MB split.
+
 ### A2. Slash commands (hybrid)
 - Convert prefix commands to `commands.hybrid_command` / `hybrid_group`, grouped by cog
   (`/match ...`, `/tournament ...`, `/draft ...`, `/career ...`, `/stats ...`), keeping

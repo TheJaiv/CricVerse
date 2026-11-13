@@ -4,6 +4,9 @@ CricVerse runs as one Render service that deploys from GitHub: every push to `ma
 builds and restarts the bot. There is no shell on the server, so everything below is
 done from the Render dashboard or from Discord.
 
+The start command is `python bot.py`. `bot.py` is a short entry point; the bot's code
+is in the `cricverse/` package (see `cricverse/README.md`).
+
 ## Environment variables
 
 Set these in the service's **Environment** tab. Secrets never go in the repo.
