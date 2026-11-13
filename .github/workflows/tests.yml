@@ -1,0 +1,28 @@
+name: tests
+
+# Runs every tools/*_test.py suite through tools/run_tests.py.
+# Skips pushes that only touch Markdown, docs/ or the graphify output.
+on:
+  push:
+    paths-ignore: ["**.md", "docs/**", "graphify-out/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "graphify-out/**"]
+  workflow_dispatch:
+
+# A newer push to the same branch cancels the older run (saves Actions minutes).
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suites:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python tools/run_tests.py

@@ -53,3 +53,30 @@ How to judge a change:
 
 Once RSS stays well under the instance's limit for a week, consider moving to a
 smaller instance type.
+
+## Tests and CI
+
+Every push to GitHub runs all of the bot's test suites (the `tools/*_test.py` files)
+on GitHub's machines. The result shows on the commit as a green tick or a red cross,
+and in full under the repository's **Actions** tab.
+
+- A red cross does not stop Render from deploying that commit. Either look for the
+  green tick before relying on a push, or, if your Render dashboard offers it, set
+  the service's Auto-Deploy option (Settings, Build & Deploy) to wait for checks to
+  pass.
+- A run takes about ten minutes. Pushing again to the same branch cancels the older
+  run, and pushes that only change Markdown files, `docs/` or `graphify-out/` are
+  skipped, so Actions minutes are not wasted.
+- The tests never touch the real database or Discord: they run with `MONGO_URI` and
+  `DISCORD_TOKEN` blanked out and stats kept local.
+- CI uses Python 3.11, the oldest version the bot supports.
+
+To run exactly the same thing on your own computer:
+
+```
+python3 tools/run_tests.py               # every suite
+python3 tools/run_tests.py career_flow   # just one
+```
+
+It prints one PASS or FAIL line per suite, then the last 40 lines of anything that
+failed. A suite that runs longer than 15 minutes is stopped and counted as failed.
