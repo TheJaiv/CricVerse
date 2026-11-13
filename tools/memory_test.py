@@ -38,6 +38,7 @@ req = urllib.request.Request(f"http://127.0.0.1:{port}/", method="HEAD")
 ok(urllib.request.urlopen(req).status == 200, "keep_alive: HEAD is 200")
 ok(keep_alive(port) is None, "keep_alive: port in use returns None, no raise")
 srv.shutdown()
-ok("flask" not in open("core/keep_alive.py").read().lower(), "keep_alive: no Flask import")
+_src = open("core/keep_alive.py").read().lower()
+ok("import flask" not in _src and "from flask" not in _src, "keep_alive: no Flask import")
 
 print(f"\nALL {PASS} CHECKS PASSED")
