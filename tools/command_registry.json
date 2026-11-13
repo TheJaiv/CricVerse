@@ -1,0 +1,2954 @@
+{
+ "prefix": [
+  [
+   "addbot",
+   [
+    "ab",
+    "addai",
+    "bot"
+   ],
+   "Add an AI bot (avg of joined players) to the lobby (host).\nUsage: addbot  (alias: cv ab)",
+   "",
+   0
+  ],
+  [
+   "addplayer",
+   [
+    "ap"
+   ],
+   "[ADMIN] Add player to DB.\nUsage: addplayer \"<name>\" <bat> <bowl> <role> <archetype>",
+   "<name> <bat> <bowl> <role> <archetype>",
+   0
+  ],
+  [
+   "allratings",
+   [
+    "allcareers",
+    "careerlist",
+    "ratingsdump"
+   ],
+   "[OWNER] Every career and its current ratings.\nUsage: allratings [min_ovr]",
+   "[min_ovr=0]",
+   0
+  ],
+  [
+   "authadmin",
+   [
+    "aa"
+   ],
+   "[OWNER] Toggle admin permissions for a user.\nUsage: authadmin @user",
+   "<user>",
+   0
+  ],
+  [
+   "balance",
+   [
+    "bal",
+    "coins"
+   ],
+   "Check your coin balance.\nUsage: balance",
+   "",
+   0
+  ],
+  [
+   "bestpitch",
+   [
+    "bp",
+    "homepitch"
+   ],
+   "[OWNER] Find the pitch your squad is strongest on (vs any opponent style).\nUsage: bestpitch → paste squad",
+   "",
+   0
+  ],
+  [
+   "bestxi",
+   [
+    "bxi",
+    "optimizexi"
+   ],
+   "[OWNER] Find the best XI from your squad for a chosen pitch vs an opponent.\nUsage: bestxi [odi]  → paste squad → pick pitch + what the other team is good at (or paste their XI).\nDefaults to T20; pass `odi` for 50 overs.",
+   "[fmt]",
+   0
+  ],
+  [
+   "cancelmatch",
+   [
+    "cancel",
+    "endlobby"
+   ],
+   "Cancel the club-match lobby (host/admin).\nUsage: cancelmatch  (alias: cv cancel)",
+   "",
+   0
+  ],
+  [
+   "chelp",
+   [
+    "career",
+    "careerhelp",
+    "cguide",
+    "howto"
+   ],
+   "Everything Career Mode can do, grouped.\nUsage: chelp [section]",
+   "[section]",
+   0
+  ],
+  [
+   "cleanduplicates",
+   [
+    "cd"
+   ],
+   "[ADMIN] Remove duplicate players from DB.\nUsage: cleanduplicates",
+   "",
+   0
+  ],
+  [
+   "clubs",
+   [
+    "clublist"
+   ],
+   "Clubs willing to sign you.\nUsage: clubs",
+   "",
+   0
+  ],
+  [
+   "clubseason",
+   [
+    "contract",
+    "myclub"
+   ],
+   "Your club season and contract.\nUsage: clubseason",
+   "",
+   0
+  ],
+  [
+   "conditions",
+   [
+    "cond",
+    "pw"
+   ],
+   "What a pitch (and weather) actually plays like across every real match, split by format (buttons switch T20/ODI/Test/Custom): avg innings scores, wickets, chase-win %, and whether pace or spin does the damage.\nUsage: conditions — overview · conditions <pitch> · conditions <pitch> <weather>",
+   "[query]",
+   0
+  ],
+  [
+   "conditionsreset",
+   [],
+   "[OWNER] Wipe every stored pitch/weather record.\nUsage: conditionsreset",
+   "",
+   0
+  ],
+  [
+   "counts",
+   [
+    "matchcounts"
+   ],
+   "Show the total number of matches played per format.\nUsage: counts",
+   "",
+   0
+  ],
+  [
+   "create_match",
+   [
+    "cm",
+    "cmatch",
+    "creatematch",
+    "hostmatch"
+   ],
+   "Create a club-match lobby (PvP).\nUsage: create_match [overs]  (alias: cv cm)",
+   "[overs=5]",
+   0
+  ],
+  [
+   "daily",
+   [
+    "d"
+   ],
+   "Claim your daily coins (24h).\nUsage: daily  (alias: cv d)",
+   "",
+   0
+  ],
+  [
+   "debut",
+   [],
+   "Play your Academy Trial to unlock your card.\nUsage: debut",
+   "",
+   0
+  ],
+  [
+   "delete_career",
+   [
+    "delcareer",
+    "resetcareer"
+   ],
+   "[DEV] Wipe a user's career.\nUsage: delete_career [@user]",
+   "[member]",
+   0
+  ],
+  [
+   "deleteplayer",
+   [
+    "dp"
+   ],
+   "[ADMIN] Delete a player from DB.\nUsage: deleteplayer \"<name>\"",
+   "<name>",
+   0
+  ],
+  [
+   "deleteteam",
+   [
+    "delteam",
+    "removeteam"
+   ],
+   "[Admin] Delete a saved custom team.\nUsage: deleteteam \"<name>\"",
+   "[name]",
+   0
+  ],
+  [
+   "draft",
+   [],
+   "Blind player draft → interactive match. Answer by typing a name.\nUsage: draft [@opponent]   (no opponent = vs AI)   ·   draft lb",
+   "[opponent]",
+   0
+  ],
+  [
+   "draft lb",
+   [
+    "leaderboard",
+    "wins"
+   ],
+   "Draft win leaderboard (vs-AI tracked separately).\nUsage: cvd lb",
+   "",
+   0
+  ],
+  [
+   "dummyrun",
+   [
+    "datafarm",
+    "dfarm",
+    "dummytourney"
+   ],
+   "[OWNER] Farm GS + pitch/weather data fast.\nDrafts balanced XIs from ~70% of the player DB and plays N headless matches across every pitch x weather - feeds global stats + the conditions tracker, saves NO scorecards.\nUsage: dummyrun <matches> [pool%] [t20|odi|test|both|all] [fast|slow]  ·  dummyrun status  ·  dummyrun stop\nformat (default t20): test = 5-day Tests (red ball). both = an even T20+ODI mix, all = an even T20+ODI+Test mix - every format cycles conditions independently. fast (default) batches writes for large N; slow writes per match.\nExamples: `dummyrun 500` · `dummyrun 5000 0.8 odi` · `dummyrun 1000 test` · `dummyrun 4000 both` · `dummyrun 3000 all` · `dummyrun 200 slow` · `dummyrun stop`",
+   "[args...]",
+   0
+  ],
+  [
+   "dump_cache",
+   [
+    "dc"
+   ],
+   "[OWNER] Export tournament cache as JSON file.\nUsage: dump_cache",
+   "",
+   0
+  ],
+  [
+   "editteam",
+   [
+    "updateteam"
+   ],
+   "[Admin] Replace a saved team's XI with a fresh 11.\nUsage: editteam \"<name>\"  then paste the new 11 player names",
+   "[name]",
+   0
+  ],
+  [
+   "endmatch",
+   [
+    "em"
+   ],
+   "Force cancel the current match or setup in this channel.\nUsage: endmatch",
+   "",
+   0
+  ],
+  [
+   "expiring_tiers",
+   [
+    "giveaway_list",
+    "timed_tiers"
+   ],
+   "[OWNER] List every timed subscription and when it expires.\nUsage: expiring_tiers",
+   "",
+   0
+  ],
+  [
+   "exportstats",
+   [
+    "exps"
+   ],
+   "[OWNER] DM yourself the global stats json backup.\nUsage: exportstats",
+   "",
+   0
+  ],
+  [
+   "fielding",
+   [
+    "catching"
+   ],
+   "Turn catching/run-outs on or off for the match in this channel.\nUsage: fielding on|off",
+   "[state]",
+   0
+  ],
+  [
+   "fitness",
+   [
+    "condition",
+    "fit",
+    "form"
+   ],
+   "Your form, fitness and any injury.\nUsage: fitness [@user]",
+   "[member]",
+   0
+  ],
+  [
+   "force_load",
+   [
+    "fl"
+   ],
+   "[OWNER] Reload in-memory cache from MongoDB.\nUsage: force_load",
+   "",
+   0
+  ],
+  [
+   "force_sync",
+   [
+    "fs"
+   ],
+   "[OWNER] Manually force backup memory cache to Cloud DB.\nUsage: force_sync",
+   "",
+   0
+  ],
+  [
+   "giveaway_tier",
+   [
+    "bulk_tier",
+    "gift_tier"
+   ],
+   "[OWNER] Grant a tier to MANY users at once, auto-expiring after N days.\nUsage: giveaway_tier <tier> <days> <@user/id> <@user/id> …  (days=0 = permanent)\nPaste any mix of mentions and raw IDs; they auto-remove when the days run out.",
+   "<tier> <days> [targets]",
+   0
+  ],
+  [
+   "globalstats",
+   [
+    "gs",
+    "gstats"
+   ],
+   "Global career stats across every real match (testplayer excluded), split by T20/ODI/Test/Custom.\nUsage: globalstats <player> — or no name for the all-format leaderboards.",
+   "[player_name]",
+   0
+  ],
+  [
+   "grant_premium",
+   [
+    "givepremium",
+    "setpremium"
+   ],
+   "[ADMIN] Grant career premium (weekly/monthly access).\nUsage: grant_premium @user [days=30]  (days=0 revokes)",
+   "[member] [days=30]",
+   0
+  ],
+  [
+   "help",
+   [],
+   "Shows this message",
+   "[command]",
+   0
+  ],
+  [
+   "history",
+   [
+    "log",
+    "matches"
+   ],
+   "Your recent matches.\nUsage: history [count=10]",
+   "[count=10]",
+   0
+  ],
+  [
+   "importplayers",
+   [
+    "bap",
+    "bulkaddplayers",
+    "ipcsv"
+   ],
+   "[ADMIN] Bulk-add players from CSV data you paste or attach.\nHeader row: Name,Bat,Bowl,Role,Archetype (column order doesn't matter).\nUsage: importplayers <paste CSV, ideally in a ```csv fenced block>\n  or: attach a .csv file with the command\n  or: reply to a message/file containing the CSV data with `importplayers`\nExample row: Virat Kohli,92,15,Batter,Anchor",
+   "[data]",
+   0
+  ],
+  [
+   "importstats",
+   [
+    "imps"
+   ],
+   "[OWNER] Fold an exported json backup into the global stats. MERGES by default, so matches recorded after a restart survive; add `replace` to overwrite everything with the file instead.\nUsage: importstats [replace] (attach global_stats.json to the message)",
+   "[mode=merge]",
+   0
+  ],
+  [
+   "joinmatch",
+   [
+    "j",
+    "jm",
+    "join",
+    "joinclub"
+   ],
+   "Join the club-match lobby in this channel.\nUsage: joinmatch  (alias: cv j)",
+   "",
+   0
+  ],
+  [
+   "ladder",
+   [
+    "levels",
+    "pathway"
+   ],
+   "The selection pathway and where you are on it.\nUsage: ladder",
+   "",
+   0
+  ],
+  [
+   "leaderboard",
+   [
+    "lb",
+    "rankings",
+    "top"
+   ],
+   "Career rankings — OVR / coins / club wins.\nUsage: leaderboard",
+   "",
+   0
+  ],
+  [
+   "leavematch",
+   [
+    "leave",
+    "leaveclub",
+    "lm"
+   ],
+   "Leave the club-match lobby.\nUsage: leavematch  (alias: cv lm)",
+   "",
+   0
+  ],
+  [
+   "list_subs",
+   [
+    "all_subs",
+    "subs"
+   ],
+   "[OWNER] List EVERY active subscription (users + servers) with index numbers.\nUsage: list_subs\nRemove one with `cv remove_sub <index>`.",
+   "",
+   0
+  ],
+  [
+   "livematches",
+   [
+    "live",
+    "lms"
+   ],
+   "List every match/setup in progress with a link to its channel. Admins see all servers; everyone else sees this server only.\nUsage: livematches",
+   "",
+   0
+  ],
+  [
+   "lobby",
+   [
+    "l",
+    "mlobby",
+    "viewmatch"
+   ],
+   "Show the current club-match lobby.\nUsage: lobby  (alias: cv l)",
+   "",
+   0
+  ],
+  [
+   "match",
+   [
+    "m"
+   ],
+   "Start a new Cricket Match simulation.\nUsage: match [@opponent]",
+   "[opponent]",
+   0
+  ],
+  [
+   "memstats",
+   [
+    "mem"
+   ],
+   "[OWNER] Memory use and cache sizes. `memstats trim` hands freed memory back to the OS first.\nUsage: memstats [trim]",
+   "[action]",
+   0
+  ],
+  [
+   "monthly",
+   [],
+   "[Premium/Booster] Monthly coins + title.\nUsage: monthly",
+   "",
+   0
+  ],
+  [
+   "offers",
+   [
+    "contracts"
+   ],
+   "Club contract offers.\nUsage: offers",
+   "",
+   0
+  ],
+  [
+   "over",
+   [
+    "oc",
+    "overcard"
+   ],
+   "During a Verbose or Ball-by-Ball sim: finish the over being bowled, show its over card, then STOP before the next over and re-open the Over Hub with every option (interactive over, sim 1 over, verbose, ball-by-ball, impact sub).\nUsage: over",
+   "",
+   0
+  ],
+  [
+   "play",
+   [
+    "fixture",
+    "nextmatch",
+    "playmatch"
+   ],
+   "Play your next season fixture (solo, vs an AI club).\nUsage: play",
+   "",
+   0
+  ],
+  [
+   "playerlist",
+   [
+    "pl"
+   ],
+   "Download full player database grouped by tier.\nUsage: playerlist",
+   "",
+   0
+  ],
+  [
+   "playerlistcompact",
+   [
+    "pla"
+   ],
+   "Download full player database grouped by tier, names comma-separated.\nUsage: pla",
+   "",
+   0
+  ],
+  [
+   "playerlistratings",
+   [
+    "plr",
+    "plratings"
+   ],
+   "[OWNER] Download the full player database WITH ratings.\nUsage: plr",
+   "",
+   0
+  ],
+  [
+   "profile",
+   [
+    "card",
+    "me"
+   ],
+   "View a player card.\nUsage: profile [@user]",
+   "[member]",
+   0
+  ],
+  [
+   "quests",
+   [
+    "dq",
+    "quest"
+   ],
+   "View & claim your 3 daily quests.\nUsage: quests",
+   "",
+   0
+  ],
+  [
+   "remove_sub",
+   [
+    "del_sub",
+    "rsub"
+   ],
+   "[OWNER] Remove subscription(s) by index from `list_subs`.\nUsage: remove_sub <index> [index …]\nAll indexes are read from the SAME `cv subs` list — e.g. `cv rsub 1 3 5` removes rows 1, 3 and 5 as shown.",
+   "[indexes...]",
+   0
+  ],
+  [
+   "rename",
+   [
+    "setname"
+   ],
+   "Rename your career player.\nUsage: rename <new name>  (costs coins)",
+   "[new_name]",
+   0
+  ],
+  [
+   "rest",
+   [],
+   "Take a day off to recover fitness.\nUsage: rest",
+   "",
+   0
+  ],
+  [
+   "restore_tournament",
+   [
+    "restore_tourney",
+    "rt"
+   ],
+   "[OWNER] Restore tournament(s) from an attached JSON backup.\nUsage: attach the backup JSON + restore_tournament",
+   "",
+   0
+  ],
+  [
+   "resume",
+   [
+    "forcehub",
+    "rescue",
+    "showhub"
+   ],
+   "Recover a stuck match — re-shows whatever prompt was lost (over hub / bowler pick / next batter / toss / innings end).\nUsage: resume",
+   "",
+   0
+  ],
+  [
+   "retire",
+   [],
+   "End your career and get your legacy card.\nUsage: retire confirm",
+   "[confirm]",
+   0
+  ],
+  [
+   "saveteam",
+   [
+    "customteam",
+    "setteam"
+   ],
+   "[Admin] Save a custom XI preset globally (loadable by name at the XI step in any server).\nUsage: saveteam \"<name>\"  then paste 11 player names (optionally up to 5 more as impact players)",
+   "[name]",
+   0
+  ],
+  [
+   "scenario",
+   [
+    "practice",
+    "scn"
+   ],
+   "Play a solo scenario for coins + quest progress.\nUsage: scenario",
+   "",
+   0
+  ],
+  [
+   "schedule",
+   [
+    "fixtures"
+   ],
+   "Your season's fixture list.\nUsage: schedule",
+   "",
+   0
+  ],
+  [
+   "searchplayer",
+   [
+    "sp"
+   ],
+   "Search for a player in the Cloud DB.\nUsage: searchplayer <name>",
+   "<name>",
+   0
+  ],
+  [
+   "season",
+   [
+    "mycareer",
+    "seasonstats"
+   ],
+   "Your season: club, contract, form and season stats.\nUsage: season",
+   "",
+   0
+  ],
+  [
+   "set_log_channel",
+   [
+    "slc"
+   ],
+   "[ADMIN] Set this channel as the match log channel for this server. Run again to disable.\nUsage: set_log_channel",
+   "",
+   0
+  ],
+  [
+   "set_server_tier",
+   [
+    "sst"
+   ],
+   "[OWNER] Assign subscription tier to a server (optional auto-expiry).\nUsage: set_server_tier <server_id> <tier> [days]\nTiers: Bronze, Silver, Gold, Diamond, None\n`days` optional — e.g. `sst 12345 Gold 30` auto-removes after 30 days.",
+   "<server_id> <tier>",
+   0
+  ],
+  [
+   "set_update_channel",
+   [
+    "playerlog",
+    "suc"
+   ],
+   "[ADMIN] Set this channel as the public player-update feed (buffs / nerfs / new players). Run again to disable.\nUsage: set_update_channel",
+   "",
+   0
+  ],
+  [
+   "set_user_tier",
+   [
+    "sut"
+   ],
+   "[OWNER] Assign subscription tier to a user (optional auto-expiry).\nUsage: set_user_tier @user <tier> [days]\nTiers: Basic, Standard, Single, Server Pro, Career Beta, None\n`days` optional — e.g. `sut @user Standard 30` auto-removes after 30 days.",
+   "<user> <tier>",
+   0
+  ],
+  [
+   "setcount",
+   [
+    "sc"
+   ],
+   "[ADMIN] Set the match counter for a format.\nUsage: setcount <t20|odi|test> <number>",
+   "[fmt] [count]",
+   0
+  ],
+  [
+   "sign",
+   [],
+   "Sign a club contract.\nUsage: sign <club_id>",
+   "[club_id]",
+   0
+  ],
+  [
+   "squad",
+   [
+    "sq"
+   ],
+   "View a team's tournament squad.\nUsage: squad [team_name]",
+   "[team_name]",
+   0
+  ],
+  [
+   "srating",
+   [
+    "serverrating",
+    "soverride"
+   ],
+   "[OWNER] Override a player's ratings for THIS server only (global DB untouched).\nUsage: srating \"<player>\" bat=86 bowl=20 [role=Batter] [arch=Anchor]   ·   srating \"<player>\" reset",
+   "<player> [args...]",
+   0
+  ],
+  [
+   "sratings",
+   [
+    "serverratings",
+    "soverrides"
+   ],
+   "[OWNER] List this server's player rating overrides.\nUsage: sratings",
+   "",
+   0
+  ],
+  [
+   "start_career",
+   [
+    "startcareer"
+   ],
+   "Create your career all-rounder.\nUsage: start_career",
+   "",
+   0
+  ],
+  [
+   "startmatch",
+   [
+    "beginmatch",
+    "sm"
+   ],
+   "Start the club match — locks the teams (host).\nUsage: startmatch  (alias: cv sm)",
+   "",
+   0
+  ],
+  [
+   "stats",
+   [
+    "careerstats",
+    "cstats"
+   ],
+   "View lifetime career statistics.\nUsage: stats [@user]",
+   "[member]",
+   0
+  ],
+  [
+   "swap",
+   [
+    "sw",
+    "swapplayer"
+   ],
+   "Swap two players by their lobby number (host).\nUsage: swap <num1> <num2>  (alias: cv sw)",
+   "[a] [b]",
+   0
+  ],
+  [
+   "sync",
+   [
+    "force_sync_commands",
+    "synccmds"
+   ],
+   "[OWNER] Force a global slash-command sync. Normally automatic: the bot only syncs when the command list actually changed, because a sync on every restart is heavily rate-limited.\nUsage: sync",
+   "",
+   0
+  ],
+  [
+   "sync_csv",
+   [
+    "scsv"
+   ],
+   "[OWNER] Sync players from players_master.csv to DB.\nShows the new players first — toggle off any you don't want, then confirm.\nUsage: sync_csv",
+   "",
+   0
+  ],
+  [
+   "syncstats",
+   [
+    "gssync",
+    "pushstats",
+    "syncgs"
+   ],
+   "[OWNER] Push the global stats to MongoDB now (they also save there automatically after every match).\n`syncstats` — write memory → MongoDB\n`syncstats pull` — reload memory ← MongoDB (discards unsaved memory state)\n`syncstats status` — what MongoDB is holding right now\nUsage: syncstats [pull|status]",
+   "[mode=push]",
+   0
+  ],
+  [
+   "synctier",
+   [
+    "tierrole"
+   ],
+   "Re-apply your tier role in this server.\nUsage: synctier",
+   "",
+   0
+  ],
+  [
+   "team",
+   [
+    "viewteam"
+   ],
+   "View a saved custom team's XI.\nUsage: team \"<name>\"",
+   "[name]",
+   0
+  ],
+  [
+   "teams",
+   [
+    "customteams",
+    "myteams"
+   ],
+   "List all saved custom teams (shared globally across servers).\nUsage: teams",
+   "",
+   0
+  ],
+  [
+   "testplayer",
+   [
+    "playertest",
+    "test_player",
+    "tp"
+   ],
+   "Test up to 22 players in a live match. 1-11: they join a balanced XI vs a Weak/Balanced/Tough net side. 12-22: split into two even Test XIs that play each other. Engine picks the batting order — add a number after a name (\"Virat Kohli 3\") to pin their spot.\nUsage: testplayer",
+   "",
+   0
+  ],
+  [
+   "toggle_channel_lock",
+   [
+    "tcl"
+   ],
+   "[ADMIN] Lock or unlock matches in this channel.\nUsage: toggle_channel_lock",
+   "",
+   0
+  ],
+  [
+   "toggle_ratings_channel",
+   [
+    "trc"
+   ],
+   "[OWNER] Toggle player ratings visibility in this channel.\nUsage: toggle_ratings_channel",
+   "",
+   0
+  ],
+  [
+   "tournament",
+   [
+    "t"
+   ],
+   "Main command for tournaments.\nUsage: tournament",
+   "",
+   0
+  ],
+  [
+   "tournament add_injury",
+   [],
+   "[MANAGER] Manually injure a player for N matches.\nUsage: cvt add_injury \"<team_name>\" \"<player_name>\" [matches=1]",
+   "<team_name> <player_name> [matches=1]",
+   0
+  ],
+  [
+   "tournament add_manager",
+   [],
+   "[MANAGER] Assign a tournament manager.\nUsage: tournament add_manager <@user>",
+   "<user>",
+   0
+  ],
+  [
+   "tournament add_player",
+   [
+    "addp",
+    "ap"
+   ],
+   "[OWNER/MANAGER] Add player(s) to a squad before the tournament starts.\nUsage: tournament add_player [@owner] <player1>, <player2>, ...\n(Owners edit their own team; managers can target another team by pinging its @owner.)",
+   "[args]",
+   0
+  ],
+  [
+   "tournament add_team",
+   [],
+   "[MANAGER] Add a team and assign an Owner.\nUsage: tournament add_team \"<team_name>\" <@owner> [group]\nGroup (A/B/C/D) required for T20 World Cup & CCODI. Order doesn't matter — the @owner and group are found anywhere in the line.",
+   "[args]",
+   0
+  ],
+  [
+   "tournament admin_force_restore_schedule",
+   [],
+   "[MANAGER] Force-regenerate schedule (wipes completed matches).\nUsage: tournament admin_force_restore_schedule",
+   "",
+   0
+  ],
+  [
+   "tournament admin_record_result",
+   [],
+   "[MANAGER] Manually record a match result.\nUsage: tournament admin_record_result <id> <winner> <t1_r> <t1_w> <t1_b> <t2_r> <t2_w> <t2_b>",
+   "<match_id> <winner> <t1_runs> <t1_wickets> <t1_balls> <t2_runs> <t2_wickets> <t2_balls>",
+   0
+  ],
+  [
+   "tournament admin_restore_schedule",
+   [],
+   "[MANAGER] Regenerate schedule (no shuffle, for post-restart).\nUsage: tournament admin_restore_schedule",
+   "",
+   0
+  ],
+  [
+   "tournament award_win",
+   [
+    "award",
+    "walkover"
+   ],
+   "[MANAGER] Award a match to a team — pure walkover: 2 points & a W, no stats, no NRR impact.\nUsage: tournament award_win <match_id> <team>",
+   "<match_id> <team_name>",
+   0
+  ],
+  [
+   "tournament boost",
+   [],
+   "[OWNER] Spend credits to boost a squad player's bat/bowl.\nUsage: tournament boost \"<player>\" <bat|bowl>",
+   "<player_name> <skill>",
+   0
+  ],
+  [
+   "tournament boosts",
+   [],
+   "View a team's applied player boosts.\nUsage: tournament boosts [team]",
+   "[team_name]",
+   0
+  ],
+  [
+   "tournament bracket",
+   [
+    "br"
+   ],
+   "View the Playoffs bracket (ACL / Conquest).\nUsage: tournament bracket",
+   "",
+   0
+  ],
+  [
+   "tournament cancel_match",
+   [
+    "cancel",
+    "redo",
+    "redo_match"
+   ],
+   "[MANAGER] Cancel a completed match so it can be replayed.\nUsage: tournament cancel_match <match_id>",
+   "<match_id>",
+   0
+  ],
+  [
+   "tournament challenge",
+   [
+    "chal",
+    "play_open",
+    "vs"
+   ],
+   "[Conquest/OWNER] Challenge another team to a ladder match — play anyone available.\nUsage: tournament challenge \"<team>\"",
+   "<team_name>",
+   0
+  ],
+  [
+   "tournament clear_injuries",
+   [
+    "clear_all_injuries",
+    "clearinjuries",
+    "heal_all"
+   ],
+   "[MANAGER] Clear EVERY injury in the tournament at once.\nUsage: cvt clear_injuries",
+   "",
+   0
+  ],
+  [
+   "tournament convert_custom",
+   [
+    "add_stage",
+    "adopt_custom",
+    "make_custom"
+   ],
+   "[MANAGER] Turn a played Round Robin into a Custom tournament: top <N> go to a fresh round robin, top <K> of that to a seeded knockout.\nUsage: tournament convert_custom <qualifiers> [knockout_qualifiers] [carry]\nAdd `carry` to bring each qualifier's league points into stage 2 instead of starting at zero.",
+   "<qualify> [ko_qualify=4] [carry]",
+   0
+  ],
+  [
+   "tournament create",
+   [],
+   "[ADMIN] Create a new tournament.\nUsage: tournament create \"<name>\" <format> [event=roundrobin/double_rr/t20wc/acl] [impact_player=true/false] [injuries=true/false] [injury_tier=high/low] [order=random/schedule/round]",
+   "<name> <format_str> [options...]",
+   0
+  ],
+  [
+   "tournament credits",
+   [
+    "cr"
+   ],
+   "View a team's credit balance (earn by playing — weak teams earn more).\nUsage: tournament credits [team]",
+   "[team_name]",
+   0
+  ],
+  [
+   "tournament default_xi",
+   [
+    "defaultxi",
+    "dxi"
+   ],
+   "View a team's saved default XI.\nUsage: tournament default_xi [team]",
+   "[team_name]",
+   0
+  ],
+  [
+   "tournament dev_setup",
+   [],
+   "[OWNER] Instantly fill teams with random squads and auto-start. Usage: tournament dev_setup [no]",
+   "[auto_start=yes]",
+   0
+  ],
+  [
+   "tournament duplicates",
+   [
+    "check_duplicates",
+    "dupes",
+    "duplicate_players"
+   ],
+   "List any player who appears in more than one team's squad.\nUsage: tournament duplicates",
+   "",
+   0
+  ],
+  [
+   "tournament end_league",
+   [
+    "endleague",
+    "finish_league"
+   ],
+   "[MANAGER/Conquest] Close the ladder and generate the Top-4 playoffs.\nUsage: tournament end_league",
+   "",
+   0
+  ],
+  [
+   "tournament fill_squads",
+   [
+    "autofill_squads",
+    "fillsquads"
+   ],
+   "[MANAGER] Auto-fill under-min squads with unpicked players below a rating cap.\nUsage: tournament fill_squads <max_rating>",
+   "<cap>",
+   0
+  ],
+  [
+   "tournament fix_logos",
+   [
+    "repair_logos",
+    "shrink_logos"
+   ],
+   "[MANAGER] Shrink any oversized uploaded team/scoreboard logos and save immediately.\nRun this if the bot reports a MongoDB 'document too large' save error.\nUsage: tournament fix_logos",
+   "",
+   0
+  ],
+  [
+   "tournament fixtures",
+   [
+    "fx"
+   ],
+   "View a team's fixtures & results (defaults to your own team).\nUsage: tournament fixtures [team name]",
+   "[team_name]",
+   0
+  ],
+  [
+   "tournament force_delete",
+   [],
+   "[ADMIN] Forcefully delete this server's tournament.\nUsage: tournament force_delete",
+   "",
+   0
+  ],
+  [
+   "tournament force_result",
+   [],
+   "[MANAGER] Manually set match result.\nUsage: tournament force_result <id> <winner> <t1_r> <t1_w> <t1_b> <t2_r> <t2_w> <t2_b>",
+   "<match_id> <winner_team> <t1_runs> <t1_wkts> <t1_balls> <t2_runs> <t2_wkts> <t2_balls>",
+   0
+  ],
+  [
+   "tournament generate_finals",
+   [
+    "finals",
+    "gf"
+   ],
+   "[MANAGER] Generate the Final for the Top 2 teams. (Double Round Robin only)\nUsage: tournament generate_finals",
+   "",
+   0
+  ],
+  [
+   "tournament generate_knockouts",
+   [],
+   "[MANAGER] Generate Knockouts (Semi-Finals) for Top 4 teams.\nUsage: tournament generate_knockouts",
+   "",
+   0
+  ],
+  [
+   "tournament generate_playoffs",
+   [
+    "gp",
+    "playoffs"
+   ],
+   "[MANAGER] Generate the ACL Top-6 Playoffs.\nUsage: tournament generate_playoffs",
+   "",
+   0
+  ],
+  [
+   "tournament groups",
+   [],
+   "[T20 WC] View schedule grouped by stage/group.\nUsage: tournament groups",
+   "",
+   0
+  ],
+  [
+   "tournament h2h",
+   [
+    "headtohead",
+    "matchup",
+    "versus"
+   ],
+   "Check the match(es) between two teams — status, score, both owners tagged.\nUsage: tournament h2h \"<team>\"  → your team vs <team>\n       tournament h2h \"<team1>\" \"<team2>\"  → any two teams\n@owner mentions work in place of either name too.\n(Note: `vs` is taken by the Conquest League `challenge` command.)",
+   "<team_a> [team_b]",
+   0
+  ],
+  [
+   "tournament help_guide",
+   [
+    "commands",
+    "guide",
+    "help"
+   ],
+   "Show the tournament commands guide.\nUsage: cvt help",
+   "",
+   0
+  ],
+  [
+   "tournament home_stadiums",
+   [
+    "homestadiums",
+    "hs",
+    "venues_home"
+   ],
+   "List each team's home ground and its pitch (linked-stadium tournaments).\nUsage: tournament home_stadiums",
+   "",
+   0
+  ],
+  [
+   "tournament homepitch",
+   [
+    "home_pitches",
+    "homepitches"
+   ],
+   "List each team's home pitch.\nUsage: tournament homepitch",
+   "",
+   0
+  ],
+  [
+   "tournament injuries",
+   [
+    "injury_list",
+    "injury_status"
+   ],
+   "View who's currently injured and the tournament's injury chance tier (High/Low).\nUsage: tournament injuries",
+   "",
+   0
+  ],
+  [
+   "tournament leaderboard",
+   [
+    "lb"
+   ],
+   "View the tournament leaderboard.\nUsage: tournament lb <runs|wickets|sr|bat_avg|fours|sixes|fifties|hundreds|econ|bowl_avg|mvp>",
+   "[category=runs]",
+   0
+  ],
+  [
+   "tournament lock_stats",
+   [
+    "lockstats",
+    "stats_lock"
+   ],
+   "[MANAGER] Freeze the player-stats table — matches played while locked record NO player stats (points/NRR still count).\nUsage: tournament lock_stats",
+   "",
+   0
+  ],
+  [
+   "tournament match_scorecard",
+   [],
+   "View the scorecard image for a completed match.\nUsage: tournament match_scorecard <match_id>",
+   "<match_id>",
+   0
+  ],
+  [
+   "tournament next_match",
+   [
+    "nm"
+   ],
+   "[OWNER] Launch your team's next pending match.\nUsage: tournament next_match",
+   "",
+   0
+  ],
+  [
+   "tournament play",
+   [],
+   "[MANAGER/OWNER] Launch a match by ID. Owners can launch any of their own matches.\nUsage: tournament play <match_id>",
+   "<match_id>",
+   0
+  ],
+  [
+   "tournament play_next",
+   [
+    "pn"
+   ],
+   "[MANAGER] Launch the next pending tournament match.\nUsage: tournament play_next",
+   "",
+   0
+  ],
+  [
+   "tournament player_stats",
+   [
+    "ps"
+   ],
+   "View a player's tournament stats — team optional.\nUsage: tournament player_stats <player>",
+   "<player_name>",
+   0
+  ],
+  [
+   "tournament post_scorecards",
+   [
+    "dump_scorecards",
+    "psc",
+    "scorecards_dump"
+   ],
+   "[MANAGER] Slowly post EVERY completed match's scoreboard image to a channel — the tournament's permanent gallery/archive. Works after the tournament has finished.\nUsage: tournament post_scorecards [#channel]",
+   "[target]",
+   0
+  ],
+  [
+   "tournament ratings",
+   [
+    "elo",
+    "ladder"
+   ],
+   "[Conquest] The live rating ladder.\nUsage: tournament ratings",
+   "",
+   0
+  ],
+  [
+   "tournament rebuild_stats",
+   [
+    "fix_stats",
+    "rebuildstats",
+    "recount_stats"
+   ],
+   "[MANAGER] Recompute the whole player-stats leaderboard from the schedule — fixes double-counted stats from a match that was recorded twice.\nUsage: tournament rebuild_stats",
+   "",
+   0
+  ],
+  [
+   "tournament remove_injury",
+   [],
+   "[MANAGER] Manually clear a player's injury.\nUsage: cvt remove_injury \"<team_name>\" \"<player_name>\"",
+   "<team_name> <player_name>",
+   0
+  ],
+  [
+   "tournament remove_player",
+   [
+    "delp",
+    "removep",
+    "rmp"
+   ],
+   "[OWNER/MANAGER] Remove player(s) from a squad before the tournament starts.\nUsage: tournament remove_player [@owner] <player1>, <player2>, ...\n(Owners edit their own team; managers can target another team by pinging its @owner.)",
+   "[args]",
+   0
+  ],
+  [
+   "tournament remove_team",
+   [],
+   "[MANAGER] Remove a team from the tournament.\nUsage: tournament remove_team \"<team_name>\"",
+   "<team_name>",
+   0
+  ],
+  [
+   "tournament rename_team",
+   [
+    "renameteam",
+    "team_rename"
+   ],
+   "[MANAGER/OWNER] Rename a team — updates every fixture, result, and stat table to match.\nUsage: tournament rename_team \"<old_name>\" \"<new_name>\"",
+   "<team_name> <new_name>",
+   0
+  ],
+  [
+   "tournament repair_custom",
+   [
+    "custom_repair",
+    "fix_custom",
+    "rebuild_custom"
+   ],
+   "[MANAGER] Custom tournaments: strip matches a foreign generator added (e.g. generate_knockouts) and rebuild the schedule from the custom config.\nUsage: tournament repair_custom",
+   "",
+   0
+  ],
+  [
+   "tournament repair_schedule",
+   [
+    "fix_ids",
+    "fix_schedule"
+   ],
+   "[MANAGER] Fix duplicate match IDs in the schedule.\nUsage: tournament repair_schedule",
+   "",
+   0
+  ],
+  [
+   "tournament replace_player",
+   [],
+   "[MANAGER] Replace a player in a team's squad.\nUsage: tournament replace_player \"<team>\" \"<out_player>\" \"<in_player>\"",
+   "<team_name> <out_player> <in_player>",
+   0
+  ],
+  [
+   "tournament reroll_stadiums",
+   [
+    "reroll_venues",
+    "stadium_reroll"
+   ],
+   "[MANAGER] Randomly reassign stadiums to all upcoming matches from the pool.\nUsage: tournament reroll_stadiums",
+   "",
+   0
+  ],
+  [
+   "tournament scorecard_channel",
+   [
+    "scc",
+    "set_scorecard_channel"
+   ],
+   "[MANAGER] Auto-post every completed match's scoreboard image to a channel (off to disable).\nUsage: tournament scorecard_channel <#channel | off>",
+   "<target>",
+   0
+  ],
+  [
+   "tournament set_conditions",
+   [
+    "conditions",
+    "setcond"
+   ],
+   "[MANAGER] Override a pending match's pitch/weather.\nUsage: tournament set_conditions <match_id> <pitch> [weather]",
+   "<match_id> <pitch> [weather]",
+   0
+  ],
+  [
+   "tournament set_default_xi",
+   [
+    "sdxi",
+    "set_default11",
+    "setdefaultxi"
+   ],
+   "[OWNER/MANAGER] Save your team's default XI (paste 11 names; order = batting order; '(C)' marks captain; impact tournaments: lines 12-16 = Impact Subs; 'clear' removes).\nUsage: tournament set_default_xi [team]",
+   "[team_name]",
+   0
+  ],
+  [
+   "tournament set_home_pitch",
+   [
+    "home_pitch",
+    "sethome"
+   ],
+   "[MANAGER] Set a team's home pitch (used by Home-Pitch conditions mode).\nUsage: tournament set_home_pitch \"<team>\" <pitch>",
+   "<team_name> <pitch>",
+   0
+  ],
+  [
+   "tournament set_home_stadium",
+   [
+    "home_stadium",
+    "sethomestadium",
+    "shs"
+   ],
+   "[MANAGER/OWNER] Set a team's home ground (linked-stadium tournaments).\nUsage: tournament set_home_stadium \"<team>\" <stadium name> <pitch>",
+   "<team_name> <venue>",
+   0
+  ],
+  [
+   "tournament set_injury_channel",
+   [],
+   "[MANAGER] Set this channel as the injury report channel.\nUsage: tournament set_injury_channel",
+   "",
+   0
+  ],
+  [
+   "tournament set_log_channel",
+   [
+    "log_channel",
+    "setlog"
+   ],
+   "[MANAGER] Set this channel as the tournament audit-log channel (logs every tournament-changing command: squad edits, pitch/stadium/theme/colour/logo changes, injuries, results, etc.).\nUsage: tournament set_log_channel [off]",
+   "[mode]",
+   0
+  ],
+  [
+   "tournament set_schedule",
+   [],
+   "[OWNER] Set a custom fixture order for the tournament.\nUsage: tournament set_schedule",
+   "",
+   0
+  ],
+  [
+   "tournament set_scoreboard_logo",
+   [
+    "center_logo",
+    "scoreboard_logo",
+    "set_logo"
+   ],
+   "[MANAGER] Set the centre logo on the default scoreboard.\nUsage: cvt set_scoreboard_logo custom <emoji_or_url>  (or attach an image)\n       cvt set_scoreboard_logo default   (revert to the CricVerse logo)",
+   "[mode=custom] [value]",
+   0
+  ],
+  [
+   "tournament set_stadium",
+   [
+    "set_venue",
+    "setstadium",
+    "venue"
+   ],
+   "[MANAGER] Set/override a match's stadium (cosmetic).\nUsage: tournament set_stadium <match_id> <name | none>",
+   "<match_id> <name>",
+   0
+  ],
+  [
+   "tournament set_team_color",
+   [],
+   "[MANAGER/OWNER] Set a team's scorecard color.\nUsage: tournament set_team_color \"<team_name>\" #RRGGBB",
+   "<team_name> <color>",
+   0
+  ],
+  [
+   "tournament set_team_logo",
+   [],
+   "[MANAGER/OWNER] Set a team's logo.\nUsage: cvt set_team_logo <standings|match> \"<team_name>\" <emoji_or_url>  (or attach an image)",
+   "<logo_type> <team_name> [value]",
+   0
+  ],
+  [
+   "tournament set_theme",
+   [],
+   "[ADMIN] Set the tournament theme - scorecard style, and for ACL/ICA the fixtures, points table and over-hub logo templates too.\nUsage: tournament set_theme <Default|Crimson Cricket|T20 World Cup|ACL|ICA>",
+   "<theme_name>",
+   0
+  ],
+  [
+   "tournament sim",
+   [
+    "sim_match",
+    "simulate"
+   ],
+   "[MANAGER] Instantly simulate ONE match (scorecard + stats saved, default XI used).\nUsage: tournament sim <match_id>",
+   "<match_id>",
+   0
+  ],
+  [
+   "tournament simulate_all",
+   [
+    "simall"
+   ],
+   "[OWNER] Instantly simulate all pending tournament matches.\nUsage: tournament simulate_all",
+   "",
+   0
+  ],
+  [
+   "tournament squad",
+   [],
+   "View a team's tournament squad and player ratings.\nUsage: tournament squad [team_name | @owner]",
+   "[team_name]",
+   0
+  ],
+  [
+   "tournament stadium_add",
+   [
+    "add_stadium",
+    "addstadium"
+   ],
+   "[MANAGER] Add a stadium to the tournament's venue pool.\nUsage: tournament stadium_add \"<name>\"",
+   "<name>",
+   0
+  ],
+  [
+   "tournament stadium_clear",
+   [
+    "clear_stadiums",
+    "clearstadiums"
+   ],
+   "[MANAGER] Clear the entire stadium pool (fixtures then show no venue).\nUsage: tournament stadium_clear",
+   "",
+   0
+  ],
+  [
+   "tournament stadium_remove",
+   [
+    "delstadium",
+    "remove_stadium",
+    "removestadium"
+   ],
+   "[MANAGER] Remove a stadium from the tournament's venue pool.\nUsage: tournament stadium_remove \"<name>\"",
+   "<name>",
+   0
+  ],
+  [
+   "tournament stadiums",
+   [
+    "stadium",
+    "stadium_list",
+    "venues"
+   ],
+   "List the stadium pool.\nUsage: tournament stadiums",
+   "[name]",
+   0
+  ],
+  [
+   "tournament standings",
+   [
+    "st",
+    "table"
+   ],
+   "View the Tournament Points Table & NRR.\nUsage: tournament standings",
+   "",
+   0
+  ],
+  [
+   "tournament start",
+   [],
+   "[MANAGER] Lock registration and generate schedule.\nUsage: tournament start",
+   "[league]",
+   0
+  ],
+  [
+   "tournament status",
+   [
+    "sched"
+   ],
+   "View the current tournament schedule and standings.\nUsage: tournament status",
+   "",
+   0
+  ],
+  [
+   "tournament submit_squad",
+   [
+    "ss"
+   ],
+   "[OWNER/MANAGER] Submit a tournament squad (15 players).\nUsage: tournament submit_squad [team_name]",
+   "[team_name]",
+   0
+  ],
+  [
+   "tournament summary",
+   [
+    "full_summary",
+    "recap",
+    "report"
+   ],
+   "The complete tournament report: overview, standings, knockout results, EVERY leaderboard in detail, and match records. Run it (and pin it!) before deleting a finished tournament.\nUsage: tournament summary",
+   "",
+   0
+  ],
+  [
+   "tournament tbecs_ad",
+   [
+    "ad_add",
+    "add_ad",
+    "tbecs_ad_add"
+   ],
+   "[MANAGER] Add a TBECS ad shown at every innings end.\nAds can be multi-line with links. Three ways to add:\n• Reply to the ad message with `cvt tbecs_ad`\n• Bare `cvt tbecs_ad` → the bot asks for the ad as your next message\n• `cvt tbecs_ad <text>` for a quick one-liner",
+   "[message]",
+   0
+  ],
+  [
+   "tournament tbecs_ad_clear",
+   [
+    "ad_clear",
+    "clear_ads"
+   ],
+   "[MANAGER] Remove ALL TBECS ads for this server.\nUsage: tournament tbecs_ad_clear",
+   "",
+   0
+  ],
+  [
+   "tournament tbecs_ad_preview",
+   [
+    "ad_preview",
+    "preview_ads"
+   ],
+   "[MANAGER] Preview the ads exactly as they'll appear at an innings end.\nUsage: tournament tbecs_ad_preview",
+   "",
+   0
+  ],
+  [
+   "tournament tbecs_ad_remove",
+   [
+    "ad_del",
+    "ad_remove",
+    "remove_ad"
+   ],
+   "[MANAGER] Remove a TBECS ad by its number.\nUsage: tournament tbecs_ad_remove <n>",
+   "<index>",
+   0
+  ],
+  [
+   "tournament tbecs_ads",
+   [
+    "ad_list",
+    "ads",
+    "tbecs_ad_list"
+   ],
+   "[MANAGER] List this server's TBECS ads.\nUsage: tournament tbecs_ads",
+   "",
+   0
+  ],
+  [
+   "tournament tbecs_assign_homes",
+   [
+    "assign_homes",
+    "random_homes"
+   ],
+   "[MANAGER] Randomly assign a home stadium + fixed home pitch to every team that hasn't set one.\nTeams that already ran set_home_stadium keep their choice.\nUsage: tournament tbecs_assign_homes",
+   "",
+   0
+  ],
+  [
+   "tournament tbecs_next",
+   [
+    "next_round",
+    "next_stage"
+   ],
+   "[OWNER] Generate the next TBECS stage (Super 20 → QFs → SFs → Final).\nRefuses while the current stage has pending matches. Stages NEVER advance on their own.\nUsage: tournament tbecs_next",
+   "",
+   0
+  ],
+  [
+   "tournament tbecs_teams",
+   [
+    "all_teams",
+    "team_list",
+    "tteams"
+   ],
+   "Page through every TBECS team: owner, group, squad state, and whether their home ground+pitch is registered.\nUsage: tournament tbecs_teams",
+   "",
+   0
+  ],
+  [
+   "tournament trade",
+   [],
+   "[OWNER] Propose a player-for-player trade (both owners + a manager confirm).\nUsage: tournament trade \"<other team>\" | <my player>, ... | <their player>, ...",
+   "<spec>",
+   0
+  ],
+  [
+   "tournament transfer_team",
+   [],
+   "[MANAGER] Transfer team ownership to a new user.\nUsage: tournament transfer_team \"<team_name>\" @new_owner",
+   "<team_name> <new_owner>",
+   0
+  ],
+  [
+   "tournament unlock_stats",
+   [
+    "stats_unlock",
+    "unlockstats"
+   ],
+   "[MANAGER] Resume recording player stats after a lock.\nUsage: tournament unlock_stats",
+   "",
+   0
+  ],
+  [
+   "updateplayer",
+   [
+    "up"
+   ],
+   "[ADMIN] Update player in DB.\nUsage: updateplayer \"<name>\" <bat> <bowl> <role> <archetype> [\"<newname>\"]",
+   "<name> <bat> <bowl> <role> <archetype> [new_name]",
+   0
+  ],
+  [
+   "upgrade",
+   [
+    "train",
+    "ug"
+   ],
+   "Spend coins to raise an attribute.\nUsage: upgrade <attribute> [amount]  (cv upgrade with no args lists them)",
+   "[attribute] [amount=1]",
+   0
+  ],
+  [
+   "verbose",
+   [
+    "vb"
+   ],
+   "During a Ball-by-Ball broadcast: finish the current over ball-by-ball, then sim the REST of the match in verbose (one scoreboard card per over). Works in tournament matches too — stats and the result are recorded as normal.\nUsage: verbose",
+   "",
+   0
+  ],
+  [
+   "weekly",
+   [],
+   "[Premium/Booster] Weekly coins + 5% boost.\nUsage: weekly",
+   "",
+   0
+  ]
+ ],
+ "slash": [
+  [
+   "global",
+   "addplayer",
+   "[ADMIN] Add a new player to the Cloud DB.",
+   []
+  ],
+  [
+   "global",
+   "endmatch",
+   "Force cancel the current match or setup in this channel.",
+   []
+  ],
+  [
+   "global",
+   "help",
+   "Show CricVerse commands and how to use them.",
+   []
+  ],
+  [
+   "global",
+   "impactplayer",
+   "Swap in your Impact Player during an active match.",
+   []
+  ],
+  [
+   "global",
+   "match",
+   "Start a new Cricket Match simulation.",
+   [
+    [
+     "opponent",
+     "user",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "my_tier",
+   "Check your current subscription tier and daily match limits.",
+   []
+  ],
+  [
+   "global",
+   "playerlist",
+   "Download the full player database grouped by tier.",
+   []
+  ],
+  [
+   "global",
+   "searchplayer",
+   "Search for a player in the Cloud DB.",
+   [
+    [
+     "name",
+     "string",
+     true,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "set_server_tier",
+   "[OWNER] Assign a subscription tier to a server.",
+   [
+    [
+     "server_id",
+     "string",
+     true,
+     []
+    ],
+    [
+     "tier",
+     "string",
+     true,
+     [
+      "Bronze",
+      "Silver",
+      "Gold",
+      "Diamond",
+      "None"
+     ]
+    ],
+    [
+     "days",
+     "integer",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "set_user_tier",
+   "[OWNER] Assign a subscription tier to a user.",
+   [
+    [
+     "user",
+     "user",
+     true,
+     []
+    ],
+    [
+     "tier",
+     "string",
+     true,
+     [
+      "Basic",
+      "Standard",
+      "Single",
+      "Server Pro",
+      "Career Beta",
+      "None"
+     ]
+    ],
+    [
+     "days",
+     "integer",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "simulatematch",
+   "Simulate a full match between two custom teams instantly.",
+   []
+  ],
+  [
+   "global",
+   "srating",
+   "[OWNER] Override a player's ratings for THIS server only (blank player = list · reset = clear).",
+   [
+    [
+     "player",
+     "string",
+     false,
+     []
+    ],
+    [
+     "bat",
+     "integer",
+     false,
+     []
+    ],
+    [
+     "bowl",
+     "integer",
+     false,
+     []
+    ],
+    [
+     "role",
+     "string",
+     false,
+     [
+      "Batter",
+      "Batter_WK",
+      "Bowler_Pace",
+      "Bowler_Spin_Off",
+      "Bowler_Spin_Leg",
+      "All-Rounder_Pace",
+      "All-Rounder_Spin_Off",
+      "All-Rounder_Spin_Leg"
+     ]
+    ],
+    [
+     "archetype",
+     "string",
+     false,
+     [
+      "Aggressor",
+      "Anchor",
+      "Finisher",
+      "Standard",
+      "Vaibhav"
+     ]
+    ],
+    [
+     "reset",
+     "boolean",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "tournament",
+   "…",
+   [
+    "group"
+   ]
+  ],
+  [
+   "global",
+   "tournament add_manager",
+   "[MANAGER] Assign a tournament manager.",
+   [
+    [
+     "user",
+     "user",
+     true,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "tournament add_team",
+   "[MANAGER] Add a team and assign a Team Owner.",
+   [
+    [
+     "team_name",
+     "string",
+     true,
+     []
+    ],
+    [
+     "owner",
+     "user",
+     true,
+     []
+    ],
+    [
+     "group",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "tournament bracket",
+   "View the full ACL Playoffs + Super Cup bracket.",
+   []
+  ],
+  [
+   "global",
+   "tournament cancel_match",
+   "[MANAGER] Cancel a completed match so it can be replayed.",
+   [
+    [
+     "match_id",
+     "integer",
+     true,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "tournament create",
+   "[ADMIN] Create a new tournament for this server.",
+   [
+    [
+     "name",
+     "string",
+     true,
+     []
+    ],
+    [
+     "format",
+     "string",
+     true,
+     [
+      "20",
+      "50",
+      "90",
+      "custom"
+     ]
+    ],
+    [
+     "event_type",
+     "string",
+     false,
+     [
+      "round_robin",
+      "double_round_robin",
+      "t20_world_cup",
+      "ccodi",
+      "acl",
+      "ipl",
+      "tbecs",
+      "custom"
+     ]
+    ],
+    [
+     "min_squad",
+     "integer",
+     false,
+     []
+    ],
+    [
+     "max_squad",
+     "integer",
+     false,
+     []
+    ],
+    [
+     "impact_player",
+     "boolean",
+     false,
+     []
+    ],
+    [
+     "injuries",
+     "boolean",
+     false,
+     []
+    ],
+    [
+     "injury_tier",
+     "string",
+     false,
+     [
+      "high",
+      "low"
+     ]
+    ],
+    [
+     "custom_overs",
+     "integer",
+     false,
+     []
+    ],
+    [
+     "conditions",
+     "string",
+     false,
+     [
+      "manual",
+      "auto",
+      "home"
+     ]
+    ],
+    [
+     "match_order",
+     "string",
+     false,
+     [
+      "random",
+      "sequential",
+      "round"
+     ]
+    ],
+    [
+     "stadiums",
+     "string",
+     false,
+     [
+      "random",
+      "linked"
+     ]
+    ]
+   ]
+  ],
+  [
+   "global",
+   "tournament fixtures",
+   "View a team's fixtures & results (defaults to your own team).",
+   [
+    [
+     "team_name",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "tournament generate_finals",
+   "[MANAGER] Generate the Final for the Top 2 teams — skips Semi-Finals. (Double Round Robin only)",
+   []
+  ],
+  [
+   "global",
+   "tournament generate_knockouts",
+   "[MANAGER] Generate Semi-Finals for Top 4 teams. (Round Robin / Double RR only)",
+   []
+  ],
+  [
+   "global",
+   "tournament generate_playoffs",
+   "[MANAGER] Generate the ACL Top-6 Playoffs + Super Cup. (ACL only)",
+   []
+  ],
+  [
+   "global",
+   "tournament generate_super8",
+   "[MANAGER] Generate Super 8 stage after Group Stage. (T20 World Cup only)",
+   []
+  ],
+  [
+   "global",
+   "tournament help",
+   "Show the Tournament module help guide.",
+   []
+  ],
+  [
+   "global",
+   "tournament leaderboard",
+   "View the top performing players in the tournament.",
+   [
+    [
+     "category",
+     "string",
+     true,
+     [
+      "runs",
+      "wickets",
+      "sr",
+      "bat_avg",
+      "fours",
+      "sixes",
+      "fifties",
+      "hundreds",
+      "econ",
+      "bowl_avg",
+      "mvp"
+     ]
+    ]
+   ]
+  ],
+  [
+   "global",
+   "tournament match_scorecard",
+   "View the scorecard image for a completed tournament match.",
+   [
+    [
+     "match_id",
+     "integer",
+     true,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "tournament next_match",
+   "[OWNER] Automatically launch your team's next pending match.",
+   []
+  ],
+  [
+   "global",
+   "tournament play",
+   "[MANAGER/OWNER] Launch a match by ID — owners can launch any of their own.",
+   [
+    [
+     "match_id",
+     "integer",
+     true,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "tournament play_next",
+   "[MANAGER] Launch the next pending tournament match in this channel.",
+   []
+  ],
+  [
+   "global",
+   "tournament player_stats",
+   "View a player's tournament stats (team optional).",
+   [
+    [
+     "player_name",
+     "string",
+     true,
+     []
+    ],
+    [
+     "team_name",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "tournament remove_team",
+   "[MANAGER] Remove a team from the tournament.",
+   [
+    [
+     "team_name",
+     "string",
+     true,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "tournament set_team_color",
+   "[MANAGER/OWNER] Set a team's color for the scorecard. Works anytime, even mid-tournament.",
+   [
+    [
+     "team_name",
+     "string",
+     true,
+     []
+    ],
+    [
+     "color",
+     "string",
+     true,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "tournament set_team_logo",
+   "[MANAGER/OWNER] Set a team's logo. Choose standings (tables/bracket) or match (scorecard/banner).",
+   [
+    [
+     "logo_type",
+     "string",
+     true,
+     [
+      "standings",
+      "match"
+     ]
+    ],
+    [
+     "team_name",
+     "string",
+     true,
+     []
+    ],
+    [
+     "emoji",
+     "string",
+     false,
+     []
+    ],
+    [
+     "logo_url",
+     "string",
+     false,
+     []
+    ],
+    [
+     "logo_image",
+     "attachment",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "tournament squad",
+   "View a team's tournament squad and player ratings.",
+   [
+    [
+     "team_name",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "tournament standings",
+   "View the Tournament Points Table & NRR.",
+   []
+  ],
+  [
+   "global",
+   "tournament status",
+   "View the current tournament schedule — navigate rounds with arrow buttons.",
+   []
+  ],
+  [
+   "global",
+   "tournament submit_squad",
+   "[OWNER/MANAGER] Submit a tournament squad (15 players).",
+   [
+    [
+     "team_name",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "updateplayer",
+   "[ADMIN] Update an existing player in the Cloud DB.",
+   [
+    [
+     "name",
+     "string",
+     true,
+     []
+    ]
+   ]
+  ]
+ ],
+ "events": [
+  "on_message",
+  "on_ready",
+  "on_start_tournament_match"
+ ],
+ "listeners": {
+  "on_command_error": 1,
+  "on_interaction": 1,
+  "on_tournament_match_complete": 1
+ },
+ "names": [
+  "ADMIN_DISCORD_ID",
+  "AI_IMPACT_DECIDE_SECS",
+  "AI_IMPACT_EDIT_SECS",
+  "ALL_PITCHES",
+  "ALL_WEATHER",
+  "ActionButton",
+  "AddPlayerModal",
+  "AutoImpactPromptView",
+  "BOOST_COST",
+  "BOOST_MAX_PER_PLAYER",
+  "BOOST_MAX_PER_TEAM",
+  "BatterStats",
+  "BattingView",
+  "BowlerStats",
+  "CAREER_GUI_ENABLED",
+  "CAREER_MODE_ENABLED",
+  "CAREER_PUBLIC",
+  "CM",
+  "CONTROL_DENIED",
+  "CSVSyncConfirmView",
+  "CaptainSelectView",
+  "ClubMatch",
+  "ClubNameModal",
+  "ClubNameView",
+  "ConditionsView",
+  "CricketBot",
+  "CricketMatch",
+  "CustomHelpCommand",
+  "CustomOversModal",
+  "CustomSetupView",
+  "DB_CACHE",
+  "DEFAULT_ACL_STADIUMS",
+  "DRSView",
+  "DraftModeView",
+  "EVENT_THEMES",
+  "FieldingView",
+  "FormatSelectView",
+  "GS_BOARDS",
+  "GlobalBoardView",
+  "GlobalPlayerCardView",
+  "HelpNavigator",
+  "Image",
+  "ImageDraw",
+  "ImageFont",
+  "ImageStat",
+  "ImpactPlayerSelectView",
+  "ImpactPlayerView",
+  "InningsState",
+  "LOG_CHANNEL_ID",
+  "LeaderboardView",
+  "MATCH_IDLE_TIMEOUT",
+  "MATCH_MAX_LIFETIME",
+  "MATCH_ORDER_LABELS",
+  "MatchSetupState",
+  "ODISuperOverPrompt",
+  "OWNER_IDS",
+  "OverControlHubView",
+  "PaceBowlingView",
+  "PitchWeatherView",
+  "PlayerRoleView",
+  "PlayerStatsTeamSelectView",
+  "PreTossCallView",
+  "PreTossDecisionView",
+  "PrefixCog",
+  "RATING_CONFIG",
+  "ScenarioConfirmView",
+  "SpinBowlingView",
+  "SquadConfirmView",
+  "SuperOverOpenersView",
+  "T20StandingsView",
+  "TEAMS_DATA",
+  "TEAM_ALPHA",
+  "TEAM_BETA",
+  "TEST_PITCH_TYPES",
+  "TEST_WEATHER_TYPES",
+  "Team1VerifyView",
+  "Team2VerifyView",
+  "TestDeclareConfirmView",
+  "TestImageToggleView",
+  "TestInteractiveBowlerSelectView",
+  "TestInteractiveDeliveryView",
+  "TestInteractiveShotView",
+  "TestMatchObj",
+  "TestMultipleOversModal",
+  "TestScorecardView",
+  "TestSimView",
+  "TossCallView",
+  "TossDecisionView",
+  "TournamentLeaderboardView",
+  "TournamentStatusView",
+  "TournamentSubSelectView",
+  "UpdatePlayerModal",
+  "_AI_TEAM_NAMES",
+  "_ARCH_AGGRESSION",
+  "_ARCH_OPTIONS",
+  "_AutoImpactEditView",
+  "_CAPTAIN_MARK_RE",
+  "_CAREER_OK",
+  "_CAREER_SOON",
+  "_CCODI_BAT_COLS",
+  "_CCODI_BAT_ROW_H",
+  "_CCODI_BOWL_COLS",
+  "_CCODI_BOWL_ROW_H",
+  "_CCODI_EXTRAS_VX",
+  "_CCODI_FLAG_SZ",
+  "_CCODI_LEFT_CX",
+  "_CCODI_PANELS",
+  "_CCODI_RECOLOR",
+  "_CCODI_ROW_H",
+  "_CCODI_RR_VX",
+  "_CCODI_SCORE_CX",
+  "_COND_WEATHER_EMOJI",
+  "_CSV_HEADER_ALIASES",
+  "_CSV_ROLE_ALIASES",
+  "_DEBUT_OVERS",
+  "_DEBUT_TARGET",
+  "_DUMMY_RUN",
+  "_DUMMY_TEAM_NAMES",
+  "_EMOJI_IMG_CACHE",
+  "_EQUAL_TEMPLATE",
+  "_FieldButton",
+  "_GS_FMT_EMOJI",
+  "_GS_FMT_LABELS",
+  "_LB_CATS",
+  "_LOGO_BYTES",
+  "_NOBOWL_MARK_RE",
+  "_ODI_ENGINE_MIN_OVERS",
+  "_PLAYER_FIELDS",
+  "_PROTAGONIST_NAMES",
+  "_RIVAL_NAMES",
+  "_ROLE_DISPLAY",
+  "_ROLE_OPTIONS",
+  "_SCENARIO_DEFS",
+  "_SEASON_FIRST",
+  "_SEASON_LAST",
+  "_ScenarioDiffSelect",
+  "_TBECS_HUE_HI",
+  "_TBECS_HUE_LO",
+  "_TBECS_SC",
+  "_TBECS_SC_BAR",
+  "_TBECS_SC_BAT_COLS",
+  "_TBECS_SC_BOWL_COLS",
+  "_TBECS_SC_EXTRAS_VX",
+  "_TBECS_SC_LEFT_CX",
+  "_TBECS_SC_LOGO",
+  "_TBECS_SC_OVERS_RX",
+  "_TBECS_SC_RR_VX",
+  "_TBECS_SC_TINT",
+  "_TEST_DIFFICULTY",
+  "_TEST_SESSION_NAMES",
+  "_TEST_SESSION_NAMES_PINK",
+  "_TEST_WK_SLOT",
+  "_THEME_LOGO_CACHE",
+  "_TIER_ROLE_COLORS",
+  "_TIER_ROLE_PREFIX",
+  "_TestDifficultyView",
+  "_TestFormatView",
+  "_academy_player",
+  "_acl_font",
+  "_acl_get",
+  "_acl_try_advance",
+  "_active_channel_ids",
+  "_apply_club_names",
+  "_apply_order_pins",
+  "_attr_bar",
+  "_auto_loop_guard",
+  "_award_dropped_runs",
+  "_batting_order",
+  "_begin_test_match",
+  "_best_xi",
+  "_bowler_is_bot",
+  "_bowling_options",
+  "_build_ccodi_round_pages",
+  "_build_club_team",
+  "_build_debut_teams",
+  "_build_equal_xi",
+  "_build_flat_pages",
+  "_build_lb_embed",
+  "_build_playerlist_csv_txt",
+  "_build_playerlist_ratings_txt",
+  "_build_playerlist_txt",
+  "_build_status_embed",
+  "_build_status_pages",
+  "_build_tournament_sim_match",
+  "_can_bowl",
+  "_can_see_ratings",
+  "_can_use_career",
+  "_captain_skill_field",
+  "_career_attrs",
+  "_career_result_line",
+  "_career_summary_image",
+  "_career_turn",
+  "_ccodi_font",
+  "_ccodi_recolor_panel",
+  "_challenge_attack",
+  "_challenge_batting",
+  "_channel_busy_msg",
+  "_channel_has_activity",
+  "_channel_link",
+  "_channel_manager_ids",
+  "_channel_player_ids",
+  "_channel_setup_state",
+  "_clamp_rt",
+  "_club_begin_toss",
+  "_club_match_payout",
+  "_cond_bowling_line",
+  "_conditions_combo_embed",
+  "_conditions_embed",
+  "_conditions_overview_embed",
+  "_conditions_pitch_embed",
+  "_db_rated",
+  "_describe_match",
+  "_describe_test",
+  "_dismissed_batter",
+  "_download_emoji_img",
+  "_dummy_embed",
+  "_end_career_broadcast",
+  "_fetch_emoji_img",
+  "_finalize_captain",
+  "_force_end_channel",
+  "_format_match_no_label",
+  "_get_live_lobby",
+  "_gs_board_rows",
+  "_has_wk",
+  "_help_admin_embed",
+  "_help_home_embed",
+  "_help_match_embed",
+  "_help_owner_embed",
+  "_help_players_embed",
+  "_help_tournament_embed",
+  "_impact_add_bowler",
+  "_impact_insert_batter",
+  "_impact_manager_uid",
+  "_impact_plan_embed",
+  "_impact_replace_batter",
+  "_impact_spare_batter",
+  "_increment_match_count",
+  "_innings_finished",
+  "_innings_is_over",
+  "_insert_next_batter",
+  "_is_bot_uid",
+  "_is_career_match",
+  "_is_career_staff",
+  "_is_premium",
+  "_is_pure_bowler",
+  "_is_server_pro",
+  "_live_team",
+  "_lobby_embed",
+  "_log_env",
+  "_loop_current_innings_bbb",
+  "_loop_current_innings_simulation",
+  "_loop_entire_match_simulation",
+  "_match_max_wickets",
+  "_match_round_label",
+  "_may_control_channel",
+  "_maybe_fielding_chance",
+  "_maybe_send_tbecs_ads",
+  "_mem",
+  "_normalize_csv_role",
+  "_offer_impact_plan",
+  "_overcard_batter_id",
+  "_overcard_controller_id",
+  "_parse_players_csv",
+  "_plan_impact_batting_boost",
+  "_plan_impact_complete_attack",
+  "_player_overall",
+  "_player_strength",
+  "_rating_move",
+  "_record_draft_result",
+  "_render_test_innings_embed",
+  "_render_test_session_embed",
+  "_resolve_fielding",
+  "_role_short",
+  "_run_career_review",
+  "_run_full_match_sync",
+  "_run_full_test_sync",
+  "_saved_team_lineup",
+  "_saved_teams_hint",
+  "_scaled_xi_from_template",
+  "_scenario_player_team",
+  "_season_ai_player",
+  "_season_squad",
+  "_send_career_commentary",
+  "_send_scoreboard",
+  "_send_wicket_summary",
+  "_set_match_count",
+  "_setup_cancelled_check",
+  "_sim_super_over",
+  "_simulate_dummy_match",
+  "_simulate_dummy_test_match",
+  "_so_auto_openers",
+  "_so_reorder_batting",
+  "_split_text_chunks",
+  "_stats_shutdown_backup",
+  "_step_over_handoff",
+  "_step_over_stop_here",
+  "_striker_is_bot",
+  "_strip_captain_mark",
+  "_strip_nobowl_mark",
+  "_style_shift",
+  "_sync_tier_role",
+  "_sys",
+  "_tbecs_chamf",
+  "_tbecs_tint_panel",
+  "_test_ai_batting",
+  "_test_ai_bowling",
+  "_test_batting_owner",
+  "_test_bowling_owner",
+  "_test_check_result",
+  "_test_finish_match",
+  "_test_format_scorecard",
+  "_test_ia_ball_result",
+  "_test_ia_show_delivery",
+  "_test_ia_show_shot",
+  "_test_ia_start_over",
+  "_test_innings_summary",
+  "_test_player_of_match",
+  "_test_post_innings_logic",
+  "_test_potm_name",
+  "_test_prepare_over",
+  "_test_session_commentary",
+  "_test_session_name",
+  "_test_sim_innings",
+  "_test_sim_match",
+  "_test_sim_n_overs_verbose",
+  "_test_sim_one_ball",
+  "_test_sim_one_over_verbose",
+  "_test_sim_session",
+  "_test_start_next_innings",
+  "_test_take_snapshot",
+  "_theme_logo_bytes",
+  "_ti_scorecard",
+  "_ti_summary",
+  "_tier_embed_color",
+  "_tm_is_test",
+  "_tm_next_mid",
+  "_touch_channel",
+  "_tpl_font",
+  "_track_interaction_activity",
+  "acl_bracket_embed",
+  "acl_generate_playoffs",
+  "active_drafts",
+  "active_games",
+  "active_setups",
+  "active_test_matches",
+  "add_player",
+  "add_players_bulk",
+  "addplayer_slash",
+  "adopt_league_as_custom",
+  "advance_match_loop",
+  "after_team1_xi",
+  "app_commands",
+  "apply_boost",
+  "apply_captain_boost",
+  "apply_impact_plan",
+  "apply_server_overrides",
+  "apply_toss_decision",
+  "apply_tournament_boosts",
+  "ask_pitch_and_weather",
+  "ask_team1_name",
+  "ask_team1_xi",
+  "ask_team2_name",
+  "ask_team2_xi",
+  "assign_tournament_conditions",
+  "asyncio",
+  "auto_sync_db",
+  "begin_pre_toss",
+  "begin_super_over_innings",
+  "bot",
+  "broadcast_player_update",
+  "build_custom_standings_message",
+  "build_gs_board_embed",
+  "build_gs_player_embed",
+  "build_player_added_embed",
+  "build_player_stats_embed",
+  "build_player_update_embed",
+  "build_second_innings",
+  "build_squad_confirm_embed",
+  "build_squad_confirm_text",
+  "build_standings_message",
+  "build_stored_scorecard_embeds",
+  "build_team_fixtures_embed",
+  "build_test_away_xi",
+  "build_test_home_xi",
+  "build_tournament_summary_embeds",
+  "bulk_grant_tier",
+  "canonical_pitch",
+  "canonical_stadium",
+  "canonical_weather",
+  "captain_note",
+  "career_clubs",
+  "career_condition",
+  "career_drs",
+  "career_fielding",
+  "career_live",
+  "career_match",
+  "career_season",
+  "career_ui",
+  "channel_activity",
+  "channel_started",
+  "check_potential_quota",
+  "clean_duplicate_players",
+  "clear_match_log_channel",
+  "clear_player_update_channel",
+  "commands",
+  "compress_logo_bytes",
+  "consume_quota",
+  "continue_to_xi",
+  "create_open_match",
+  "create_rating_tournament",
+  "cstats",
+  "csv",
+  "custom_config_summary_lines",
+  "custom_generate_first_stage",
+  "custom_repair_schedule",
+  "custom_stage_letters",
+  "custom_start_error",
+  "custom_try_advance",
+  "default_stadium_pool",
+  "delete_custom_team",
+  "delete_players",
+  "difflib",
+  "discord",
+  "dm",
+  "draft_players",
+  "draft_tasks",
+  "endmatch_cmd",
+  "event_theme",
+  "event_theme_key",
+  "execute_ball_math",
+  "execute_ball_math_odi",
+  "execute_ball_math_t20",
+  "extract_scoreboard_data",
+  "extract_scorecard_players",
+  "find_player_in_tournament",
+  "font_cache_entries",
+  "format_xi_display",
+  "generate_acl_match_summary",
+  "generate_acl_points_table",
+  "generate_ccodi_scorecard",
+  "generate_ccodi_scorecard_from_data",
+  "generate_final_score_image",
+  "generate_ica_match_summary",
+  "generate_ipl_schedule",
+  "generate_rating_playoffs",
+  "generate_round_robin_schedule",
+  "generate_scorecard_from_data",
+  "generate_t20wc_knockouts_image",
+  "generate_t20wc_match_banner",
+  "generate_t20wc_points_table",
+  "generate_t20wc_scorecard",
+  "generate_t20wc_super8_table",
+  "generate_tbecs_scorecard",
+  "generate_tbecs_scorecard_from_data",
+  "generate_test_scorecard_image",
+  "generate_test_summary_image",
+  "generate_theme_points_table",
+  "generate_tournament_score_image",
+  "get_all_player_update_channels",
+  "get_all_players",
+  "get_auth_admins",
+  "get_command_digest",
+  "get_custom_team",
+  "get_draft_stats",
+  "get_match_counts",
+  "get_match_log_channel",
+  "get_player_of_the_match",
+  "get_player_update_channel",
+  "get_server_overrides",
+  "get_server_tournament",
+  "get_smart_ai_bowler",
+  "get_smart_ai_bowler_odi",
+  "get_smart_ai_bowler_t20",
+  "get_stadium_pool",
+  "get_tier_status",
+  "get_tournament_standings",
+  "global_stats_backup",
+  "gstats",
+  "handle_captain_step",
+  "handle_debut_end",
+  "handle_innings_end",
+  "handle_scenario_end",
+  "hashlib",
+  "help_cmd",
+  "impact_player_cmd",
+  "increment_match_count",
+  "install_font_cache",
+  "io",
+  "ipl_try_advance",
+  "is_channel_restricted",
+  "is_rating_tournament",
+  "is_ratings_channel",
+  "json",
+  "keep_alive",
+  "list_all_subs",
+  "list_custom_teams",
+  "list_expiring_subs",
+  "load_careers",
+  "load_data_from_bin",
+  "load_tournament_data_from_bin",
+  "log_db_update",
+  "loop_current_innings_bbb",
+  "loop_current_innings_simulation",
+  "loop_entire_match_simulation",
+  "match_cmd",
+  "match_order_gate",
+  "math",
+  "memory_trim",
+  "my_tier_cmd",
+  "on_message",
+  "on_ready",
+  "on_start_tournament_match",
+  "os",
+  "owner_can_launch",
+  "parse_pasted_roster",
+  "plan_ai_impact_swaps",
+  "player_update_details",
+  "playerlist_cmd",
+  "prepare_second_innings_rosters",
+  "proceed_to_conditions",
+  "prompt_batter_shot",
+  "prompt_bowler_then_hub",
+  "prompt_club_openers",
+  "prompt_new_over_bowler",
+  "prompt_next_batter",
+  "prompt_over_pacing_hub",
+  "prompt_tournament_xi",
+  "random",
+  "rating_board_embed",
+  "rating_bracket_embed",
+  "rating_league",
+  "rating_standings",
+  "re",
+  "reap_idle_matches",
+  "rebuild_tournament_stats",
+  "reconstruct_scorecard_data",
+  "record_draft_ai",
+  "record_draft_pvp",
+  "remove_subs_by_indexes",
+  "rename_team",
+  "render_embed_scoreboard",
+  "render_full_scorecard_embed",
+  "render_test_embed",
+  "render_test_final_embed",
+  "render_wicket_summary",
+  "repair_tournament_schedule",
+  "reroll_stadiums",
+  "reset_server_override",
+  "resolve_default_subs",
+  "resolve_default_xi",
+  "revert_tournament_match",
+  "run_interactive_delivery_sequence",
+  "run_over_break_impact",
+  "sanitize_stored_logos",
+  "save_custom_team",
+  "save_data_to_bin",
+  "save_tournament",
+  "save_tournament_data_to_bin",
+  "searchplayer",
+  "send_player_profile",
+  "set_command_digest",
+  "set_match_count",
+  "set_match_log_channel",
+  "set_player_update_channel",
+  "set_server_override",
+  "set_server_tier_cmd",
+  "set_user_tier_cmd",
+  "setup_states",
+  "signal",
+  "simulatematch_cmd",
+  "srating_slash",
+  "stadiums_enabled",
+  "start_club_match",
+  "start_debut_match",
+  "start_match",
+  "start_scenario_match",
+  "start_season_match",
+  "start_story_match",
+  "swap_impact_player",
+  "tasks",
+  "theme_logo_file",
+  "threading",
+  "time",
+  "to_bool",
+  "toggle_auth_admin",
+  "toggle_ratings_channel",
+  "toggle_restricted_channel",
+  "trigger_super_over",
+  "tune_allocator",
+  "update_player",
+  "update_server_tier",
+  "update_user_tier",
+  "updateplayer_slash",
+  "with_captain"
+ ]
+}
