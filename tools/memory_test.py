@@ -56,6 +56,39 @@ ok(other[0] is not a, "fonts: cache is per thread")
 raw = open(FP, "rb").read()
 f1 = ImageFont.truetype(io.BytesIO(raw), 24); f2 = ImageFont.truetype(io.BytesIO(raw), 24)
 ok(f1 is not f2, "fonts: file objects bypass the cache")
-ok(font_cache_entries() >= 3, "fonts: entries counted across threads")
+_go, _done = threading.Event(), threading.Event()
+def _hold():
+    ImageFont.truetype(FP, 33); _go.set(); _done.wait()
+_th = threading.Thread(target=_hold); _th.start(); _go.wait()
+ok(font_cache_entries() >= 3, "fonts: entries counted across live threads")
+_done.set(); _th.join()
+
+# review fixes: stalled client, dead-thread font caches, byte-bounded LRU
+import gc as _gc
+s2 = socket.socket(); s2.bind(("127.0.0.1", 0)); port2 = s2.getsockname()[1]; s2.close()
+srv2 = keep_alive(port2)
+stall = socket.create_connection(("127.0.0.1", port2))      # opens, never sends
+ok(urllib.request.urlopen(f"http://127.0.0.1:{port2}/", timeout=3).status == 200,
+   "keep_alive: a stalled client does not block other requests")
+stall.close(); srv2.shutdown()
+
+before = font_cache_entries()
+t = threading.Thread(target=lambda: ImageFont.truetype(FP, 41)); t.start(); t.join(); del t
+_gc.collect()
+ok(font_cache_entries() <= before, "fonts: a finished thread's cache is freed")
+for sz in range(50, 70):
+    ImageFont.truetype(FP, sz)
+from core import fonts as _F
+ok(len(_F._local.fonts) <= 8, "fonts: per-thread cache holds at most 8 fonts")
+
+L = M.ByteLRU(100, len)
+L.put("a", b"x" * 40); L.put("b", b"y" * 40)
+ok(L.get("a") == b"x" * 40 and L.nbytes == 80, "ByteLRU: stores and counts bytes")
+L.put("c", b"z" * 40)                    # over budget: evicts least recently used ("b")
+ok(L.get("b") is None and L.get("a") is not None and L.nbytes == 80, "ByteLRU: evicts LRU by bytes")
+L.put("big", b"q" * 500)
+ok(L.get("big") is None and L.nbytes == 80, "ByteLRU: oversized value not stored")
+L.put("a", b"x" * 10)
+ok(L.nbytes == 50 and len(L) == 2, "ByteLRU: replacing a key updates the byte count")
 
 print(f"\nALL {PASS} CHECKS PASSED")

@@ -114,21 +114,25 @@ What shipped (plan: `docs/superpowers/plans/2026-11-13-a0-memory-quick-wins.md`)
 - discord.py: `max_messages=None` (nothing reads the message cache) and
   `intents.typing = False`. Members intent is not enabled in code, so the member cache
   is already small; no member-cache flags needed.
-- Keep-alive: Flask replaced by the standard library `http.server` on a daemon thread
-  (`core/keep_alive.py`); GET and HEAD on any path answer 200. Flask dropped from
+- Keep-alive: Flask replaced by the standard library's threaded HTTP server on a
+  daemon thread (`core/keep_alive.py`), 5-second socket timeout so a stalled client
+  cannot block health checks; GET and HEAD on any path answer 200. Flask dropped from
   `requirements.txt`. Chosen over an aiohttp server on the bot loop because it needs no
   change to the startup order in `bot.py` and costs about the same.
-- Fonts: `core/fonts.py` wraps `ImageFont.truetype` with a per-thread LRU (64 fonts
-  per thread) keyed on all of Pillow's arguments; file-object fonts bypass it. Every
+- Fonts: `core/fonts.py` wraps `ImageFont.truetype` with a per-thread LRU keyed on all
+  of Pillow's arguments; file-object fonts bypass it. A loaded font costs about
+  0.2 MB, so each thread keeps only 8 and a thread's cache is freed when it exits
+  (one shared cache would be smaller, but FreeType faces are not safe to share). Every
   caller already uses the module attribute, so no call site changed.
-- Emoji: the bot's `_fetch_emoji_img` now goes through the owner's cached
-  `league.tournament_manager._fetch_url_bytes` (raw bytes, 512 URLs, 10-minute miss
-  cache) instead of downloading on every render. That fetcher is now the only
-  production use of `requests` (plus `tools/gateway_check.py`); making it async
-  belongs to A3.
+- Emoji: the bot's `_fetch_emoji_img` keeps decoded, resized emoji in a byte-bounded
+  LRU (`core.memory.ByteLRU`, 8 MB) and hands callers a copy, so a scorecard no longer
+  downloads and decodes every team emoji on every render. Failed downloads are not
+  cached, so they retry on the next render as before. Raw bytes are deliberately not
+  cached: animated emoji can be hundreds of KB each. Making the download async with
+  aiohttp belongs to A3.
 - `cv memstats [trim]` (alias `cv mem`), owner only: RSS, peak RSS, threads, guilds,
-  cached messages, careers cached, image URL cache size, fonts cached, active
-  matches, Python object count.
+  cached messages, careers cached, logo URL cache, emoji image cache, fonts cached,
+  active matches.
 
 Dropped from A0, with reasons:
 - Lazy careers LRU: the owner's own in-progress change made `CAREER_CACHE` the

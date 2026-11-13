@@ -14,6 +14,8 @@ Both are Linux-only and silently do nothing elsewhere (the owner develops on mac
 """
 import os
 import sys
+import threading
+from collections import OrderedDict
 
 _M_ARENA_MAX = -8          # from glibc's <malloc.h>
 _libc = None
@@ -83,3 +85,47 @@ def format_report(rows) -> str:
     width = max((len(str(label)) for label, _ in rows), default=0) + 1
     lines = [f"{(str(label) + ':').ljust(width)} {value}" for label, value in rows]
     return "```\n" + "\n".join(lines) + "\n```"
+
+
+class ByteLRU:
+    """Thread-safe LRU cache bounded by total size in bytes, not entry count.
+
+    `sizeof(value)` gives each value's size. Values bigger than the whole budget are
+    not stored. Used for decoded emoji images, whose size varies with the request.
+    """
+
+    def __init__(self, max_bytes: int, sizeof):
+        self.max_bytes = int(max_bytes)
+        self._sizeof = sizeof
+        self._data = OrderedDict()          # key -> (value, size)
+        self._bytes = 0
+        self._lock = threading.Lock()
+
+    def get(self, key):
+        with self._lock:
+            hit = self._data.get(key)
+            if hit is None:
+                return None
+            self._data.move_to_end(key)
+            return hit[0]
+
+    def put(self, key, value) -> None:
+        size = int(self._sizeof(value))
+        with self._lock:
+            old = self._data.pop(key, None)
+            if old is not None:
+                self._bytes -= old[1]
+            if size > self.max_bytes:
+                return
+            self._data[key] = (value, size)
+            self._bytes += size
+            while self._bytes > self.max_bytes:
+                _, (_, s) = self._data.popitem(last=False)
+                self._bytes -= s
+
+    def __len__(self):
+        return len(self._data)
+
+    @property
+    def nbytes(self) -> int:
+        return self._bytes

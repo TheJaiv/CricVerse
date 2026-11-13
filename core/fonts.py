@@ -8,28 +8,35 @@ install_font_cache() swaps `ImageFont.truetype` for a wrapper that keeps fonts p
 (path, size, index, encoding, layout_engine). Every caller in the repo goes through
 the module attribute, so none of them needs to change. The cache is per thread,
 because renders run on worker threads and a FreeType face should not be shared
-between threads. Fonts given as file objects or bytes are never cached.
+between threads. Each loaded font costs about 0.2 MB, so every thread keeps only its
+8 most recent fonts (one render family), and a thread's cache is freed when the
+thread exits. Fonts given as file objects or bytes are never cached.
 """
 import inspect
 import os
 import threading
+import weakref
 from collections import OrderedDict
 
 from PIL import ImageFont
 
 _original = None
-_maxsize = 64
+_maxsize = 8
 _local = threading.local()
-_all_caches = []                  # every thread's cache, for font_cache_entries()
+_all_caches = weakref.WeakValueDictionary()   # id -> live thread's cache, for font_cache_entries()
 _all_lock = threading.Lock()
+
+
+class _LRU(OrderedDict):
+    """OrderedDict that can be weakly referenced, so a dead thread's cache is freed."""
 
 
 def _cache():
     c = getattr(_local, "fonts", None)
     if c is None:
-        c = _local.fonts = OrderedDict()
+        c = _local.fonts = _LRU()
         with _all_lock:
-            _all_caches.append(c)
+            _all_caches[id(c)] = c
     return c
 
 
@@ -56,7 +63,7 @@ def _cached_truetype(*args, **kwargs):
     return f
 
 
-def install_font_cache(maxsize: int = 64) -> None:
+def install_font_cache(maxsize: int = 8) -> None:
     """Route ImageFont.truetype through the per-thread cache. Safe to call twice."""
     global _original, _signature, _maxsize
     if _original is not None:
@@ -70,4 +77,4 @@ def install_font_cache(maxsize: int = 64) -> None:
 def font_cache_entries() -> int:
     """Fonts currently cached, summed over every thread."""
     with _all_lock:
-        return sum(len(c) for c in _all_caches)
+        return sum(len(c) for c in list(_all_caches.values()))

@@ -11,7 +11,6 @@ import csv
 import signal
 import difflib
 import asyncio
-import gc
 import threading
 import io
 import os
@@ -53,7 +52,7 @@ from league.custom_tournament import (
     adopt_league_as_custom,
     stage_letters as custom_stage_letters,
 )
-from league.tournament_manager import _fetch_url_bytes, _LOGO_BYTES  # shared cached URL fetch
+from league.tournament_manager import _LOGO_BYTES  # tournament logo cache, shown in cv memstats
 from league import rating_league
 from league.rating_league import (
     RATING_CONFIG, is_rating_tournament, create_rating_tournament, create_open_match,
@@ -2510,11 +2509,31 @@ def build_stored_scorecard_embeds(data: dict) -> list:
     return embeds
 
 
+# Decoded, resized emoji images, so a scorecard does not re-download and re-decode the
+# same team emoji on every render. Bounded by bytes (8 MB) rather than entries because
+# sizes vary per caller. Failures are not cached: the next render simply tries again.
+_EMOJI_IMG_CACHE = _mem.ByteLRU(8 * 1024 * 1024, lambda im: im.width * im.height * len(im.getbands()))
+
+
 def _fetch_emoji_img(emoji_str: str, size: int = 72):
     """Download a Discord custom emoji or Unicode emoji as PIL RGBA Image. Returns None on failure."""
     if not emoji_str:
         return None
-    import re as _re, io as _io2
+    s = emoji_str.strip()
+    key = (s if len(s) <= 200 else hashlib.sha1(s.encode()).hexdigest(), size)
+    hit = _EMOJI_IMG_CACHE.get(key)
+    if hit is not None:
+        return hit.copy()   # callers get their own image; the cached one stays pristine
+    img = _download_emoji_img(s, size)
+    if img is not None:
+        _EMOJI_IMG_CACHE.put(key, img)
+        return img.copy()
+    return None
+
+
+def _download_emoji_img(emoji_str: str, size: int):
+    """Uncached fetch behind _fetch_emoji_img."""
+    import re as _re, requests as _req, io as _io2
     emoji_str = emoji_str.strip()
     try:
         # Base64 data URI (stored from attachment upload - never expires)
@@ -2527,9 +2546,9 @@ def _fetch_emoji_img(emoji_str: str, size: int = 72):
         if m:
             ext = "gif" if m.group(1) == "a" else "png"
             url = f"https://cdn.discordapp.com/emojis/{m.group(3)}.{ext}"
-            data = _fetch_url_bytes(url)
-            if data is not None:
-                pil_img = Image.open(_io2.BytesIO(data))
+            resp = _req.get(url, timeout=5)
+            if resp.status_code == 200:
+                pil_img = Image.open(_io2.BytesIO(resp.content))
                 if hasattr(pil_img, "seek"):
                     try: pil_img.seek(0)
                     except EOFError: pass
@@ -2537,9 +2556,9 @@ def _fetch_emoji_img(emoji_str: str, size: int = 72):
 
         # Direct image URL
         if emoji_str.startswith("http://") or emoji_str.startswith("https://"):
-            data = _fetch_url_bytes(emoji_str)
-            if data is not None:
-                return Image.open(_io2.BytesIO(data)).convert("RGBA").resize((size, size), Image.LANCZOS)
+            resp = _req.get(emoji_str, timeout=5)
+            if resp.status_code == 200:
+                return Image.open(_io2.BytesIO(resp.content)).convert("RGBA").resize((size, size), Image.LANCZOS)
             return None
 
         # Plain text / :shortcode: with no ID - can't resolve without guild context
@@ -2556,9 +2575,9 @@ def _fetch_emoji_img(emoji_str: str, size: int = 72):
             f"https://cdn.jsdelivr.net/gh/twitter/twemoji@v14.0.2/assets/72x72/{codepoints}.png",
         ]:
             try:
-                data = _fetch_url_bytes(twurl)
-                if data is not None:
-                    return Image.open(_io2.BytesIO(data)).convert("RGBA").resize((size, size), Image.LANCZOS)
+                resp = _req.get(twurl, timeout=5)
+                if resp.status_code == 200:
+                    return Image.open(_io2.BytesIO(resp.content)).convert("RGBA").resize((size, size), Image.LANCZOS)
             except Exception:
                 continue
     except Exception as _e:
@@ -13274,10 +13293,10 @@ class PrefixCog(commands.Cog):
             ("Guilds", len(self.bot.guilds)),
             ("Cached messages", len(self.bot.cached_messages)),
             ("Careers cached", careers),
-            ("Image URL cache", f"{len(logos)} files, {sum(map(len, logos)) / 1048576:.1f} MB"),
+            ("Logo URL cache", f"{len(logos)} files, {sum(map(len, logos)) / 1048576:.1f} MB"),
+            ("Emoji image cache", f"{len(_EMOJI_IMG_CACHE)} images, {_EMOJI_IMG_CACHE.nbytes / 1048576:.1f} MB"),
             ("Fonts cached", font_cache_entries()),
             ("Active matches", len(active_games) + len(active_test_matches)),
-            ("Python objects", len(gc.get_objects())),
         ]
         await ctx.send(_mem.format_report(rows))
 
