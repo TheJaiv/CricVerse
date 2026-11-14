@@ -6,6 +6,7 @@ import signal
 import asyncio
 import json
 import hashlib
+from cricverse.slash_bridge import SlashBridgeMixin, add_slash_mirrors, home_guild_id
 from core.subscription_manager import (
     get_command_digest, set_command_digest, get_match_counts, increment_match_count,
     set_match_count,
@@ -28,7 +29,7 @@ def _format_match_no_label(fmt: str) -> str:
     display = {"t20": "T20", "odi": "ODI", "test": "TEST"}.get(fmt, fmt.upper())
     return f"{display}-Match No {c.get(fmt, 0)}"
 
-class CricketBot(commands.Bot):
+class CricketBot(SlashBridgeMixin, commands.Bot):
     def __init__(self):
         intents = discord.Intents.default()
         intents.message_content = True
@@ -37,51 +38,85 @@ class CricketBot(commands.Bot):
         # edit or delete listeners), and the default 1000 messages is pure RAM.
         super().__init__(command_prefix=commands.when_mentioned_or("cv ", "Cv ", "CV ", "cv", "Cv", "CV"), case_insensitive=True, intents=intents, help_command=None, max_messages=None)
     
-    def _command_signature(self):
-        """A stable fingerprint of everything Discord would receive from tree.sync().
-        Changing a name, description, parameter or choice changes the hash; restarting
-        with identical commands does not."""
+    def _command_signature(self, guild=None):
+        """A stable fingerprint of everything Discord would receive from tree.sync()
+        (for `guild`, the commands registered only in that guild). Changing a name,
+        description, parameter, choice or default permission changes the hash;
+        restarting with identical commands does not."""
         def describe(cmd):
+            perms = getattr(cmd, "default_permissions", None)
+            extra = {"dp": perms.value if perms is not None else None,
+                     "go": bool(getattr(cmd, "guild_only", False))}
             if isinstance(cmd, app_commands.Group):
-                return {"g": cmd.name, "d": cmd.description,
+                return {"g": cmd.name, "d": cmd.description, **extra,
                         "c": sorted((describe(c) for c in cmd.commands),
                                     key=lambda x: json.dumps(x, sort_keys=True))}
             params = [{"n": p.name, "d": p.description, "r": p.required,
                        "t": str(p.type),
                        "ch": [str(c.value) for c in (p.choices or [])]}
                       for p in getattr(cmd, "parameters", [])]
-            return {"n": cmd.name, "d": cmd.description, "p": params}
-        payload = sorted((describe(c) for c in self.tree.get_commands()),
+            return {"n": cmd.name, "d": cmd.description, "p": params, **extra}
+        payload = sorted((describe(c) for c in self.tree.get_commands(guild=guild)),
                          key=lambda x: json.dumps(x, sort_keys=True))
+        if guild is not None:
+            payload = [guild.id, payload]
         return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+    async def _sync_home_guild(self, guild):
+        """Upload the home-guild-only commands (the /owner tools). A guild sync is
+        cheap, but fails if the bot is not in that guild - report, never crash."""
+        try:
+            await self.tree.sync(guild=guild)
+            return True
+        except discord.HTTPException as e:
+            print(f"home guild {guild.id} command sync failed: {e}")
+            return False
 
     async def _sync_commands_if_changed(self, force=False):
         """Global tree.sync() is one of the most rate-limited routes Discord exposes,
         and it used to run on EVERY boot - so a Render restart loop hammered it while
         uploading a command list that had not changed. Sync only on a real change (the
-        last synced hash lives in Mongo, since Render wipes the disk). Returns a status
-        string for `cv sync`."""
+        last synced hash lives in Mongo, since Render wipes the disk). The stored value
+        is "<global hash>" or "<global hash>|<home guild hash>", so a change to the
+        owner tools re-syncs only the home guild. Returns a status string for `cv sync`."""
+        gid = home_guild_id()
+        guild = discord.Object(id=gid) if gid else None
         try:
             digest = self._command_signature()
+            guild_digest = self._command_signature(guild) if guild else ""
         except Exception as e:
             print(f"command signature failed ({e}) - syncing to be safe")
             await self.tree.sync()
+            if guild:
+                await self._sync_home_guild(guild)
             return "synced (could not fingerprint commands)"
         stored = None if force else await asyncio.to_thread(get_command_digest)
-        if stored == digest and stored is not None:
-            print("Slash commands unchanged - skipping global sync.")
+        stored_global, _, stored_guild = (stored or "").partition("|")
+        need_global = stored is None or stored_global != digest
+        need_guild = bool(guild) and (stored is None or stored_guild != guild_digest)
+        if not need_global and not need_guild:
+            print("Slash commands unchanged - skipping sync.")
             return "unchanged - no sync needed"
-        await self.tree.sync()
-        await asyncio.to_thread(set_command_digest, digest)
+        if need_global:
+            await self.tree.sync()
+        guild_ok = await self._sync_home_guild(guild) if need_guild else True
+        # A failed guild sync stores the old guild hash, so the next boot retries it.
+        new_guild = guild_digest if guild_ok else stored_guild
+        await asyncio.to_thread(set_command_digest, f"{digest}|{new_guild}" if guild else digest)
         why = "forced" if force else ("first run" if stored is None else "commands changed")
-        print(f"Slash commands synchronized globally ({why}).")
-        return f"synced ({why})"
+        where = " and ".join(w for w, done in (("globally", need_global),
+                                               (f"in home guild {gid}", need_guild and guild_ok)) if done)
+        print(f"Slash commands synchronized {where or 'nowhere'} ({why}).")
+        return f"synced {where or 'nothing'} ({why})"
 
     async def setup_hook(self):
         from league.tournament_manager import TournamentCog
         await self.add_cog(TournamentCog(self))
         
         await add_prefix_cogs(self)
+        # Grouped slash versions of the everyday cv commands (cricverse/slash_bridge.py);
+        # the owner tools only in CRICVERSE_HOME_GUILD_ID, when set.
+        add_slash_mirrors(self, home_guild_id())
         await self._sync_commands_if_changed()
         print("Prefix commands loaded.")
 

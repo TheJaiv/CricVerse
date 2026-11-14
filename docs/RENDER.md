@@ -21,6 +21,7 @@ Set these in the service's **Environment** tab. Secrets never go in the repo.
 | `CAREER_MODE`, `CAREER_PUBLIC`, `CAREER_GUI`, `CAREER_GUI_EDIT_INTERVAL` | see `.env.example` | |
 | `MALLOC_ARENA_MAX` | `2` | **new**, see below |
 | `CRICVERSE_RENDER_WORKERS` | leave unset (2) | optional, see below |
+| `CRICVERSE_HOME_GUILD_ID` | your own server's ID | optional, see below |
 
 `PORT` is set by Render itself. When it is present the bot opens a tiny HTTP endpoint
 on it (any GET or HEAD returns `Cricket Bot is alive and running!`), which is what
@@ -44,6 +45,17 @@ worker threads, so a render never freezes the bot. At most this many images are 
 at once; the rest wait their turn. Each render holds a few full-size images in
 memory, so the default of 2 also keeps memory spikes small. Raise it only if images
 are slow to arrive during busy tournament days and the instance has memory to spare.
+
+### `CRICVERSE_HOME_GUILD_ID`
+
+The everyday commands have slash versions everywhere (`/career profile`, `/team list`,
+`/game over`, ...). The owner tools (`/owner memstats`, `/owner sync`, ...) are only
+registered in this one server, so other servers never see them. Each tool still
+checks that the caller is an owner. Leave it unset to keep the owner tools prefix-only.
+
+Slash command lists are uploaded to Discord at boot only when they changed. After a
+deploy that changes commands, Discord can take a minute to show them; `cv sync`
+forces an upload.
 
 ## Checking memory from Discord
 

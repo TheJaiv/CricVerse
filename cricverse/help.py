@@ -28,6 +28,12 @@ def _help_home_embed():
         ),
         inline=False
     )
+    e.add_field(
+        name="/ Slash commands",
+        value="`/career` · `/team` · `/draft` · `/game` · `/stats` · `/server` · `/tournament`\n"
+              "-# Same commands as `cv`, grouped. Type `/` to browse.",
+        inline=False
+    )
     e.set_footer(text="cv help <command>  for detailed prefix command usage  ·  cvt = cv tournament")
     return e
 

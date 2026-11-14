@@ -1736,6 +1736,233 @@
  ],
  "slash": [
   [
+   "1",
+   "owner",
+   "Owner tools",
+   [
+    "group"
+   ]
+  ],
+  [
+   "1",
+   "owner allratings",
+   "[OWNER] Every career and its current ratings.",
+   [
+    [
+     "min_ovr",
+     "integer",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "1",
+   "owner authadmin",
+   "[OWNER] Toggle admin permissions for a user.",
+   [
+    [
+     "user",
+     "user",
+     true,
+     []
+    ]
+   ]
+  ],
+  [
+   "1",
+   "owner bestpitch",
+   "[OWNER] Find the pitch your squad is strongest on (vs any opponent style).",
+   []
+  ],
+  [
+   "1",
+   "owner bestxi",
+   "[OWNER] Find the best XI from your squad for a chosen pitch vs an opponent.",
+   [
+    [
+     "fmt",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "1",
+   "owner channel_lock",
+   "[ADMIN] Lock or unlock matches in this channel.",
+   []
+  ],
+  [
+   "1",
+   "owner cleanduplicates",
+   "[ADMIN] Remove duplicate players from DB.",
+   []
+  ],
+  [
+   "1",
+   "owner conditionsreset",
+   "[OWNER] Wipe every stored pitch/weather record.",
+   []
+  ],
+  [
+   "1",
+   "owner delete_career",
+   "[DEV] Wipe a user's career.",
+   [
+    [
+     "member",
+     "user",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "1",
+   "owner deleteplayer",
+   "[ADMIN] Delete a player from DB.",
+   [
+    [
+     "name",
+     "string",
+     true,
+     []
+    ]
+   ]
+  ],
+  [
+   "1",
+   "owner dump_cache",
+   "[OWNER] Export tournament cache as JSON file.",
+   []
+  ],
+  [
+   "1",
+   "owner expiring_tiers",
+   "[OWNER] List every timed subscription and when it expires.",
+   []
+  ],
+  [
+   "1",
+   "owner exportstats",
+   "[OWNER] DM yourself the global stats json backup.",
+   []
+  ],
+  [
+   "1",
+   "owner force_load",
+   "[OWNER] Reload in-memory cache from MongoDB.",
+   []
+  ],
+  [
+   "1",
+   "owner force_sync",
+   "[OWNER] Manually force backup memory cache to Cloud DB.",
+   []
+  ],
+  [
+   "1",
+   "owner grant_premium",
+   "[ADMIN] Grant career premium (weekly/monthly access).",
+   [
+    [
+     "member",
+     "user",
+     false,
+     []
+    ],
+    [
+     "days",
+     "integer",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "1",
+   "owner list_subs",
+   "[OWNER] List EVERY active subscription (users + servers) with index numbers.",
+   []
+  ],
+  [
+   "1",
+   "owner memstats",
+   "[OWNER] Memory use and cache sizes. `memstats trim` hands freed memory back to the OS first.",
+   [
+    [
+     "action",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "1",
+   "owner playerlistratings",
+   "[OWNER] Download the full player database WITH ratings.",
+   []
+  ],
+  [
+   "1",
+   "owner ratings_channel",
+   "[OWNER] Toggle player ratings visibility in this channel.",
+   []
+  ],
+  [
+   "1",
+   "owner setcount",
+   "[ADMIN] Set the match counter for a format.",
+   [
+    [
+     "fmt",
+     "string",
+     false,
+     []
+    ],
+    [
+     "count",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "1",
+   "owner sratings",
+   "[OWNER] List this server's player rating overrides.",
+   []
+  ],
+  [
+   "1",
+   "owner sync",
+   "[OWNER] Force a global slash-command sync. Normally automatic: the bot only syncs when the command …",
+   []
+  ],
+  [
+   "1",
+   "owner sync_csv",
+   "[OWNER] Sync players from players_master.csv to DB.",
+   []
+  ],
+  [
+   "1",
+   "owner syncstats",
+   "[OWNER] Push the global stats to MongoDB now (they also save there automatically after every match).",
+   [
+    [
+     "mode",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
    "global",
    "addplayer",
    "[ADMIN] Add a new player to the Cloud DB.",
@@ -1743,8 +1970,417 @@
   ],
   [
    "global",
+   "career",
+   "Your CricVerse career",
+   [
+    "group"
+   ]
+  ],
+  [
+   "global",
+   "career balance",
+   "Check your coin balance.",
+   []
+  ],
+  [
+   "global",
+   "career club",
+   "Clubs, offers and contracts",
+   [
+    "group"
+   ]
+  ],
+  [
+   "global",
+   "career club list",
+   "Clubs willing to sign you.",
+   []
+  ],
+  [
+   "global",
+   "career club offers",
+   "Club contract offers.",
+   []
+  ],
+  [
+   "global",
+   "career club season",
+   "Your club season and contract.",
+   []
+  ],
+  [
+   "global",
+   "career club sign",
+   "Sign a club contract.",
+   [
+    [
+     "club_id",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "career coins",
+   "Daily, weekly and monthly coin rewards",
+   [
+    "group"
+   ]
+  ],
+  [
+   "global",
+   "career coins daily",
+   "Claim your daily coins (24h).",
+   []
+  ],
+  [
+   "global",
+   "career coins monthly",
+   "[Premium/Booster] Monthly coins + title.",
+   []
+  ],
+  [
+   "global",
+   "career coins weekly",
+   "[Premium/Booster] Weekly coins + 5% boost.",
+   []
+  ],
+  [
+   "global",
+   "career debut",
+   "Play your Academy Trial to unlock your card.",
+   []
+  ],
+  [
+   "global",
+   "career fielding",
+   "Turn catching/run-outs on or off for the match in this channel.",
+   [
+    [
+     "state",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "career fitness",
+   "Your form, fitness and any injury.",
+   [
+    [
+     "member",
+     "user",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "career help",
+   "Everything Career Mode can do, grouped.",
+   [
+    [
+     "section",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "career history",
+   "Your recent matches.",
+   [
+    [
+     "count",
+     "integer",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "career ladder",
+   "The selection pathway and where you are on it.",
+   []
+  ],
+  [
+   "global",
+   "career leaderboard",
+   "Career rankings — OVR / coins / club wins.",
+   []
+  ],
+  [
+   "global",
+   "career lobby",
+   "Club match lobbies",
+   [
+    "group"
+   ]
+  ],
+  [
+   "global",
+   "career lobby addbot",
+   "Add an AI bot (avg of joined players) to the lobby (host).",
+   []
+  ],
+  [
+   "global",
+   "career lobby cancel",
+   "Cancel the club-match lobby (host/admin).",
+   []
+  ],
+  [
+   "global",
+   "career lobby create",
+   "Create a club-match lobby (PvP).",
+   [
+    [
+     "overs",
+     "integer",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "career lobby join",
+   "Join the club-match lobby in this channel.",
+   []
+  ],
+  [
+   "global",
+   "career lobby leave",
+   "Leave the club-match lobby.",
+   []
+  ],
+  [
+   "global",
+   "career lobby show",
+   "Show the current club-match lobby.",
+   []
+  ],
+  [
+   "global",
+   "career lobby start",
+   "Start the club match — locks the teams (host).",
+   []
+  ],
+  [
+   "global",
+   "career lobby swap",
+   "Swap two players by their lobby number (host).",
+   [
+    [
+     "a",
+     "integer",
+     false,
+     []
+    ],
+    [
+     "b",
+     "integer",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "career play",
+   "Play your next season fixture (solo, vs an AI club).",
+   []
+  ],
+  [
+   "global",
+   "career profile",
+   "View a player card.",
+   [
+    [
+     "member",
+     "user",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "career quests",
+   "View & claim your 3 daily quests.",
+   []
+  ],
+  [
+   "global",
+   "career rename",
+   "Rename your career player.",
+   [
+    [
+     "new_name",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "career rest",
+   "Take a day off to recover fitness.",
+   []
+  ],
+  [
+   "global",
+   "career retire",
+   "End your career and get your legacy card.",
+   [
+    [
+     "confirm",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "career scenario",
+   "Play a solo scenario for coins + quest progress.",
+   []
+  ],
+  [
+   "global",
+   "career schedule",
+   "Your season's fixture list.",
+   []
+  ],
+  [
+   "global",
+   "career season",
+   "Your season: club, contract, form and season stats.",
+   []
+  ],
+  [
+   "global",
+   "career start",
+   "Create your career all-rounder.",
+   []
+  ],
+  [
+   "global",
+   "career stats",
+   "View lifetime career statistics.",
+   [
+    [
+     "member",
+     "user",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "career synctier",
+   "Re-apply your tier role in this server.",
+   []
+  ],
+  [
+   "global",
+   "career upgrade",
+   "Spend coins to raise an attribute.",
+   [
+    [
+     "attribute",
+     "string",
+     false,
+     []
+    ],
+    [
+     "amount",
+     "integer",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "draft",
+   "Head-to-head player drafts",
+   [
+    "group"
+   ]
+  ],
+  [
+   "global",
+   "draft start",
+   "Blind player draft → interactive match. Answer by typing a name.",
+   [
+    [
+     "opponent",
+     "user",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "draft wins",
+   "Draft win leaderboard (vs-AI tracked separately).",
+   []
+  ],
+  [
+   "global",
    "endmatch",
    "Force cancel the current match or setup in this channel.",
+   []
+  ],
+  [
+   "global",
+   "game",
+   "Running matches",
+   [
+    "group"
+   ]
+  ],
+  [
+   "global",
+   "game live",
+   "List every match/setup in progress with a link to its channel. Admins see all servers; everyone els…",
+   []
+  ],
+  [
+   "global",
+   "game over",
+   "During a Verbose or Ball-by-Ball sim: finish the over being bowled, show its over card, then STOP b…",
+   []
+  ],
+  [
+   "global",
+   "game resume",
+   "Recover a stuck match — re-shows whatever prompt was lost (over hub / bowler pick / next batter / t…",
+   []
+  ],
+  [
+   "global",
+   "game testplayer",
+   "Test up to 22 players in a live match. 1-11: they join a balanced XI vs a Weak/Balanced/Tough net s…",
+   []
+  ],
+  [
+   "global",
+   "game verbose",
+   "During a Ball-by-Ball broadcast: finish the current over ball-by-ball, then sim the REST of the mat…",
    []
   ],
   [
@@ -1796,6 +2432,26 @@
      []
     ]
    ]
+  ],
+  [
+   "global",
+   "server",
+   "Server settings (administrators)",
+   [
+    "group"
+   ]
+  ],
+  [
+   "global",
+   "server log_channel",
+   "[ADMIN] Set this channel as the match log channel for this server. Run again to disable.",
+   []
+  ],
+  [
+   "global",
+   "server update_channel",
+   "[ADMIN] Set this channel as the public player-update feed (buffs / nerfs / new players). Run again …",
+   []
   ],
   [
    "global",
@@ -1919,6 +2575,118 @@
     [
      "reset",
      "boolean",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "stats",
+   "Records and conditions",
+   [
+    "group"
+   ]
+  ],
+  [
+   "global",
+   "stats compact",
+   "Download full player database grouped by tier, names comma-separated.",
+   []
+  ],
+  [
+   "global",
+   "stats conditions",
+   "What a pitch (and weather) actually plays like across every real match, split by format (buttons sw…",
+   [
+    [
+     "query",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "stats counts",
+   "Show the total number of matches played per format.",
+   []
+  ],
+  [
+   "global",
+   "stats global",
+   "Global career stats across every real match (testplayer excluded), split by T20/ODI/Test/Custom.",
+   [
+    [
+     "player_name",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "team",
+   "Saved teams",
+   [
+    "group"
+   ]
+  ],
+  [
+   "global",
+   "team delete",
+   "[Admin] Delete a saved custom team.",
+   [
+    [
+     "name",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "team edit",
+   "[Admin] Replace a saved team's XI with a fresh 11.",
+   [
+    [
+     "name",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "team list",
+   "List all saved custom teams (shared globally across servers).",
+   []
+  ],
+  [
+   "global",
+   "team save",
+   "[Admin] Save a custom XI preset globally (loadable by name at the XI step in any server).",
+   [
+    [
+     "name",
+     "string",
+     false,
+     []
+    ]
+   ]
+  ],
+  [
+   "global",
+   "team view",
+   "View a saved custom team's XI.",
+   [
+    [
+     "name",
+     "string",
      false,
      []
     ]
@@ -2478,8 +3246,10 @@
   "_FieldButton",
   "_GS_FMT_EMOJI",
   "_GS_FMT_LABELS",
+  "_HOMES",
   "_LB_CATS",
   "_LOGO_BYTES",
+  "_NAMES",
   "_NOBOWL_MARK_RE",
   "_ODI_ENGINE_MIN_OVERS",
   "_PLAYER_FIELDS",
@@ -2512,6 +3282,7 @@
   "_TIER_ROLE_PREFIX",
   "_TestDifficultyView",
   "_TestFormatView",
+  "__getattr__",
   "_academy_player",
   "_acl_font",
   "_acl_get",
@@ -2765,6 +3536,7 @@
   "continue_to_xi",
   "create_open_match",
   "create_rating_tournament",
+  "cricverse",
   "cstats",
   "csv",
   "custom_config_summary_lines",

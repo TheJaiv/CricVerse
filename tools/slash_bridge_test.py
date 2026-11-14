@@ -102,6 +102,8 @@ def part_map():
     b = B.bot
 
     async def setup():
+        from league.tournament_manager import TournamentCog
+        await b.add_cog(TournamentCog(b))
         await importlib.import_module("cricverse.cogs.registry").add_prefix_cogs(b)
         before = {c.name for c in b.tree.get_commands()}
         try:
@@ -413,11 +415,75 @@ def part_toy():
     ok(log == [("channel", "late")], f"after the interaction expires sends go to the channel ({log})")
 
 
+def part_sync():
+    """Boot-time sync: global and home-guild commands are hashed separately, and only
+    the side that changed is uploaded. Runs on the bot part 1 filled in."""
+    import bot as B
+    from cricverse import state as ST
+
+    b = B.bot
+    store = {"digest": None}
+    synced = []
+    guild_fails = {"on": False}
+
+    async def fake_sync(*, guild=None):
+        if guild is not None and guild_fails["on"]:
+            raise discord.Forbidden(SimpleNamespace(status=403, reason="Forbidden"), "Missing Access")
+        synced.append(guild.id if guild is not None else "global")
+        return []
+
+    saved = (ST.get_command_digest, ST.set_command_digest, ST.home_guild_id, b.tree.sync)
+    ST.get_command_digest = lambda: store["digest"]
+    ST.set_command_digest = lambda d: store.update(digest=d) or True
+    ST.home_guild_id = lambda: 4242
+    b.tree.sync = fake_sync
+    try:
+        def boot(force=False):
+            synced.clear()
+            status = asyncio.run(b._sync_commands_if_changed(force=force))
+            return list(synced), status
+
+        ok(boot()[0] == ["global", 4242], "first boot uploads global and home-guild commands")
+        ok(boot()[0] == [], "a restart with the same commands uploads nothing")
+        ok(boot(force=True)[0] == ["global", 4242], "cv sync forces both uploads")
+
+        owner = b.tree.get_command("owner", guild=discord.Object(id=4242))
+        old_desc = owner.description
+        owner.description = "Owner tools (changed)"
+        ok(boot()[0] == [4242], "changing only an owner tool re-uploads only the home guild")
+
+        server = b.tree.get_command("server")
+        SB_desc = server.description
+        server.default_permissions = discord.Permissions(manage_guild=True)
+        ok(boot()[0] == ["global"], "a default-permission change counts as a change")
+        server.default_permissions = discord.Permissions(administrator=True)
+        boot()
+
+        owner.description = old_desc
+        guild_fails["on"] = True
+        got, status = boot()
+        ok(got == [] and "home guild" not in status,
+           f"a failed home-guild upload is reported, not raised ({status})")
+        guild_fails["on"] = False
+        ok(boot()[0] == [4242], "the failed home-guild upload is retried on the next boot")
+
+        ST.home_guild_id = lambda: None
+        ok(boot()[0] == [], "unsetting the home guild does not re-upload global commands")
+        server.description = "Server settings (changed)"
+        ok(boot()[0] == ["global"] and "|" not in store["digest"],
+           "without a home guild only global commands are uploaded and hashed")
+        server.description = SB_desc
+    finally:
+        ST.get_command_digest, ST.set_command_digest, ST.home_guild_id, b.tree.sync = saved
+
+
 def main():
     print("part 1: command map")
     part_map()
     print("part 2: answering a slash invocation")
     part_toy()
+    print("part 3: syncing commands at boot")
+    part_sync()
     if FAIL:
         print(f"\n{FAIL} CHECK(S) FAILED, {PASS} passed")
         sys.exit(1)

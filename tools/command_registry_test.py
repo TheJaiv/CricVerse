@@ -88,6 +88,12 @@ def snapshot(bot_module):
             await b.add_cog(bot_module.PrefixCog(b))
         else:
             await importlib.import_module("cricverse.cogs.registry").add_prefix_cogs(b)
+            try:
+                bridge = importlib.import_module("cricverse.slash_bridge")
+            except ImportError:
+                bridge = None
+            if bridge is not None:  # what setup_hook adds; 1 stands in for the home guild
+                bridge.add_slash_mirrors(b, home_guild_id=1)
 
     asyncio.run(add_cogs())
 

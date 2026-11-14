@@ -66,6 +66,7 @@ should import from the module that holds the name.
 | `players.py` | Player search, lists, and the add/update player modals. |
 | `admin_db.py` | Player update embeds and logging. |
 | `owner.py` | Owner slash commands, the help command class, draft view and CSV sync view. |
+| `slash_bridge.py` | Grouped slash versions of the prefix commands (`/career`, `/team`, `/owner`, ...). |
 | `csv_import.py` | CSV player import parsing. |
 | `stats_boards.py` | Global stats boards. |
 | `conditions.py` | Pitch and weather embeds. |
@@ -133,6 +134,30 @@ into the file as it is on disk.
 rebuild from scratch. `python3 tools/split_bot.py --check` tells you whether the
 package still matches the commit in `SOURCE_COMMIT` exactly (after the A3 render
 changes it no longer does, which is expected). Nothing in CI runs `--check`.
+
+## Slash versions of prefix commands
+
+`slash_bridge.py` gives the everyday prefix commands grouped slash versions:
+`/career`, `/draft`, `/team`, `/game`, `/stats`, `/server` everywhere, and `/owner` in
+the home server only (`CRICVERSE_HOME_GUILD_ID`). Each one runs the prefix command's
+own callback, so there is one body per command and `cv <name>` is unchanged.
+
+To give another prefix command a slash version, add `"slash name": "prefix name"` to
+`GLOBAL_GROUPS` (or `HOME_GROUPS`) and run `tools/slash_bridge_test.py`. The test
+rejects commands Discord cannot represent or the bridge cannot run:
+
+- `*args` parameters (slash options are fixed; use a keyword-only "rest of line"
+  string instead);
+- bodies that read the invoking message (`ctx.message.attachments`, mentions,
+  replies): a slash invocation has no message;
+- more than 25 entries in a group, names over 32 characters, descriptions over 100.
+
+The slash description is the first line of the command's `help=` text.
+
+A command body sees a normal `Context`. Its first `ctx.send` answers the interaction
+(and returns a channel message, so edits keep working after Discord's 15-minute
+interaction limit); later sends are ordinary channel messages. A command that is
+silent for 1.5 seconds is shown as "thinking..." so Discord does not time it out.
 
 ## When you change commands on purpose
 
