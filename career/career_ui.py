@@ -257,7 +257,9 @@ class _NameModal(discord.ui.Modal, title="Name Your Player"):
         if err:
             return await interaction.response.send_message(f"❌ {err}", ephemeral=True)
         bt, ms = CM.BOWLING_TYPES[p.bowling], CM.MINDSETS[p.mindset]
-        await interaction.response.send_message(
+        # Answer within Discord's 3 seconds first: the card may wait behind other renders.
+        await interaction.response.defer(thinking=True)
+        await interaction.followup.send(
             content=(f"🎉 **Career created — {name}!**  All-Rounder · {ms['emoji']} **{ms['label']}** batter · "
                      f"{bt['emoji']} **{bt['label']}** bowler · **{CM.BASE_OVR} OVR** {career['tier']}.\n"
                      f"Next: pass your **`cv debut`** to unlock your official card!"),

@@ -427,8 +427,11 @@ async def prompt_over_pacing_hub(interaction, match: CricketMatch, open_control=
     if _logo_file:
         _fname = os.path.basename(_logo_file)
         embed.set_thumbnail(url=f"attachment://{_fname}")
+        # Rendered once per logo; after that the cached bytes need no trip to the render pool.
+        _hit = _THEME_LOGO_CACHE.get((_logo_file, 256))
+        _logo_buf = io.BytesIO(_hit) if _hit is not None else await run_render(_theme_logo_bytes, _logo_file)
         sent = await channel.send(msg, embed=embed, view=view,
-                                  file=discord.File(await run_render(_theme_logo_bytes, _logo_file), filename=_fname))
+                                  file=discord.File(_logo_buf, filename=_fname))
     else:
         sent = await channel.send(msg, embed=embed, view=view)
 

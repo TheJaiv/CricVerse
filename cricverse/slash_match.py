@@ -568,24 +568,30 @@ class TestImageToggleView(discord.ui.View):
         super().__init__(timeout=900)
         self.match = match
 
-    async def _swap(self, interaction, gen, fname):
+    async def _swap(self, interaction, full, fname):
         try:
-            file = discord.File(fp=gen(self.match), filename=fname)
-            await interaction.response.edit_message(attachments=[file], view=self)
+            # Answer within Discord's 3 seconds first: the image may wait behind other renders.
+            await interaction.response.defer()
+            if full:
+                buf = await run_render(generate_test_scorecard_image, self.match)
+            else:
+                buf = await run_render(generate_test_summary_image, self.match)
+            file = discord.File(fp=buf, filename=fname)
+            await interaction.edit_original_response(attachments=[file], view=self)
         except Exception as e:
             print(f"Test image toggle failed: {e}")
             try:
-                await interaction.response.send_message("⚠️ Couldn't switch the view.", ephemeral=True)
+                await interaction.followup.send("⚠️ Couldn't switch the view.", ephemeral=True)
             except Exception:
                 pass
 
     @discord.ui.button(label="Summary", style=discord.ButtonStyle.primary, emoji="📊")
     async def summary(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await self._swap(interaction, generate_test_summary_image, "test_summary.png")
+        await self._swap(interaction, False, "test_summary.png")
 
     @discord.ui.button(label="Full Scorecard", style=discord.ButtonStyle.secondary, emoji="📋")
     async def full(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await self._swap(interaction, generate_test_scorecard_image, "test_full.png")
+        await self._swap(interaction, True, "test_full.png")
 
 
 async def _test_finish_match(match: TestMatchObj, channel_id: int, channel):

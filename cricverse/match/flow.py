@@ -583,24 +583,34 @@ async def handle_innings_end(interaction_context, match: CricketMatch):
     channel = interaction_context if isinstance(interaction_context, discord.TextChannel) else interaction_context.channel
 
     if match.current_innings_num == 1:
-        img_buf = await run_render(_career_summary_image, match)
-        if img_buf is None:
-            if getattr(match, "tournament_server_id", None):
-                img_buf = await run_render(generate_tournament_score_image, match)
-            else:
-                img_buf = await run_render(generate_final_score_image, match)
-        file = discord.File(fp=img_buf, filename="innings1_score.png")
-        embed_full = render_full_scorecard_embed(match, 1)
+        # The graphic waits in the render queue. A second call in that wait (`cv resume`,
+        # a double press) must not post the break twice or roll the rain again.
+        if getattr(match, "_ending_innings1", False):
+            return
+        match._ending_innings1 = True
+        try:
+            img_buf = None
+            if _is_career_match(match):
+                img_buf = await run_render(_career_summary_image, match)
+            if img_buf is None:
+                if getattr(match, "tournament_server_id", None):
+                    img_buf = await run_render(generate_tournament_score_image, match)
+                else:
+                    img_buf = await run_render(generate_final_score_image, match)
+            file = discord.File(fp=img_buf, filename="innings1_score.png")
+            embed_full = render_full_scorecard_embed(match, 1)
 
-        # Career matches also get the innings charts (runs per over + the top
-        # scorer's wagon wheel), both read off the recorded ball history.
-        if career_live is not None and CAREER_GUI_ENABLED and _is_career_match(match):
-            try:
-                await career_live.post_innings_charts(channel, match.innings1)
-            except Exception as _chart_err:
-                print(f"career innings charts failed: {_chart_err}")
+            # Career matches also get the innings charts (runs per over + the top
+            # scorer's wagon wheel), both read off the recorded ball history.
+            if career_live is not None and CAREER_GUI_ENABLED and _is_career_match(match):
+                try:
+                    await career_live.post_innings_charts(channel, match.innings1)
+                except Exception as _chart_err:
+                    print(f"career innings charts failed: {_chart_err}")
 
-        match.current_innings_num = 2
+            match.current_innings_num = 2
+        finally:
+            match._ending_innings1 = False
         match.innings2 = build_second_innings(match)
         match.current_innings = match.innings2
         
@@ -725,7 +735,9 @@ async def handle_innings_end(interaction_context, match: CricketMatch):
         # always uses match_to_finalize (the main match) so stats/standings/bracket stay correct.
         img_match = match if is_so_finish else match_to_finalize
         try:
-            img_buf = await run_render(_career_summary_image, img_match, final=True)
+            img_buf = None
+            if _is_career_match(img_match):
+                img_buf = await run_render(_career_summary_image, img_match, final=True)
             if img_buf is None:
                 if getattr(img_match, "tournament_server_id", None):
                     img_buf = await run_render(generate_tournament_score_image, img_match)

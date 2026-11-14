@@ -3928,13 +3928,15 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
         if logo_image:
             if not logo_image.content_type or not logo_image.content_type.startswith("image/"):
                 return await interaction.response.send_message("❌ Attachment must be an image file.", ephemeral=True)
+            # Answer within Discord's 3 seconds first: compressing may wait behind other renders.
+            await interaction.response.defer(thinking=True)
             try:
                 img_bytes = await logo_image.read()
                 team[field] = await run_render(compress_logo_bytes, img_bytes)
             except Exception:
                 team[field] = logo_image.url
             save_tournament(tourney)
-            return await interaction.response.send_message(f"✅ {label} logo for **{team['name']}** set from uploaded image — used in {where}.")
+            return await interaction.followup.send(f"✅ {label} logo for **{team['name']}** set from uploaded image — used in {where}.")
         if logo_url:
             team[field] = logo_url.strip()
             save_tournament(tourney)

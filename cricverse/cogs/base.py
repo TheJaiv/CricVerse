@@ -617,7 +617,9 @@ class PrefixCogBase(commands.Cog):
                 return await channel.send(err)
             # Teams that never submitted a colour/logo get distinct defaults now, so
             # every scorecard/table/bracket renders complete from match one.
-            n_col, n_logo = await run_render(tbecs_fill_default_identity, tourney)
+            # On the loop, not the render pool: it adds keys to the cached tournament,
+            # which a save elsewhere deep-copies on the loop (and it takes ~40 ms).
+            n_col, n_logo = tbecs_fill_default_identity(tourney)
             tbecs_generate_group_stage(tourney)
             tourney["status"] = "active"
             tourney["current_match_idx"] = 0
