@@ -253,8 +253,8 @@ from the repo root, with `CRICVERSE_STATS_LOCAL_ONLY=1` and `MONGO_URI` and
 `DISCORD_TOKEN` forced empty; 15-minute limit per suite; exit 0 all passed, 1 any
 failed, 2 nothing found or unknown suite name. It discovers suites by glob, so a new
 suite is covered without editing CI. `.github/workflows/tests.yml` is one job on
-Python 3.11 (the `SETUP.md` floor; development is on 3.14) for every push, PR and
-manual trigger: install `requirements.txt`, run the runner. Cost controls: no matrix,
+Python 3.11 (the `SETUP.md` floor; development is on 3.14) for pushes to `main`, every
+PR and manual trigger: install `requirements.txt`, run the runner. Cost controls: no matrix,
 30-minute job cap, newer push cancels the older run, Markdown/`docs/`/`graphify-out/`
 only pushes skipped. B0 adds `cargo fmt --check`, `cargo clippy`, `cargo test` for
 `cricverse-lite/` and the drift check (6.5).

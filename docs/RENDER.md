@@ -68,9 +68,11 @@ smaller instance type.
 
 ## Tests and CI
 
-Every push to GitHub runs all of the bot's test suites (the `tools/*_test.py` files)
-on GitHub's machines. The result shows on the commit as a green tick or a red cross,
-and in full under the repository's **Actions** tab.
+Every push to `main`, and every pull request, runs all of the bot's test suites (the
+`tools/*_test.py` files) on GitHub's machines; pushes to other branches run them once
+they are opened as a pull request. The result shows on the commit as a green tick or
+a red cross, and in full under the repository's **Actions** tab, where you can also
+start a run by hand.
 
 - A red cross does not stop Render from deploying that commit. Either look for the
   green tick before relying on a push, or, if your Render dashboard offers it, set

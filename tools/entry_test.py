@@ -36,6 +36,7 @@ def ok(cond, label):
 saved_main = sys.modules["__main__"]
 g = runpy.run_path(os.path.join(ROOT, "bot.py"), run_name="__main__")
 sys.modules["__main__"] = saved_main
+ok("bot" in sys.modules, "running bot.py as __main__ registers it as `bot` before anything imports it")
 
 import bot  # noqa: E402  (what a lazy `from bot import X` gets)
 
