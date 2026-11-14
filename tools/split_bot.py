@@ -24,18 +24,25 @@ How the generated package loads:
 Usage:
     python3 tools/split_bot.py --source PATH [--check]
     python3 tools/split_bot.py --from-commit REV [--check]
+    python3 tools/split_bot.py --merge THEIR_BOT_PY --base COMMIT_OR_FILE
 
 With neither option it reads bot.py from SOURCE_COMMIT, the commit the
 checked-in package was made from. --check writes nothing and exits 1 if the
 files on disk differ from what the split produces.
+
+--merge brings edits someone made to an old one-file bot.py into the package
+without losing this branch's changes or edits made to the package by hand:
+--base is the bot.py their copy started from. See merge().
 """
 import argparse
 import ast
 import builtins
 import os
+import re
 import subprocess
 import sys
 import symtable
+import tempfile
 from bisect import bisect_right
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -46,6 +53,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE_COMMIT = "1c687edfb2af23b74c34106e665aec4c0b1b53ab"
 
 PACKAGE = "cricverse"
+MERGED_NAME = "bot.merged.py"   # --merge writes the one-file merge here when it conflicts
 COG_CLASS = "PrefixCog"
 BIND = "_bind_later_names"
 ROOT_EXPR = "os.path.dirname(os.path.abspath(__file__))"
@@ -408,10 +416,15 @@ def split(source, modules, cogs, package=PACKAGE, rewrites=DEFAULT_REWRITES, not
                 occurrences[name] += 1
             for j, (name, nth, path) in enumerate(anchors):
                 if name in names and occurrences[name] == nth:
-                    if j != k:
+                    if j < k:
                         problems.append(f"anchor {name!r} of {path} found out of table order (line {p.node.lineno})")
                     else:
-                        current, k = path, k + 1
+                        # Anchors skipped over are missing; report each once and carry on
+                        # from this one, so one missing anchor is one error, not a cascade.
+                        for m_name, m_nth, m_path in anchors[k:j]:
+                            problems.append(f"anchor {m_name!r}{'#%d' % m_nth if m_nth > 1 else ''} "
+                                            f"of {m_path} not found before line {p.node.lineno}")
+                        current, k = path, j + 1
             if isinstance(p.node, ast.ClassDef) and p.node.name == COG_CLASS:
                 if cogs:
                     current, cog_piece = "cogs", p
@@ -809,19 +822,160 @@ def split(source, modules, cogs, package=PACKAGE, rewrites=DEFAULT_REWRITES, not
     return files
 
 
+# ---- merging edits made to an old one-file bot.py ----------------------------
+
+class MergeConflict(SplitError):
+    """Their edits and this branch's edits changed the same lines of the one-file bot.py.
+    `text` is the merged bot.py with conflict markers."""
+
+    def __init__(self, problems, text):
+        super().__init__(problems)
+        self.text = text
+
+
+def merge_text(base, ours, theirs, labels=("ours", "base", "theirs")):
+    """Three-way merge of three texts with `git merge-file`. Returns (text, conflicts)."""
+    with tempfile.TemporaryDirectory(prefix="split_bot_merge_") as d:
+        paths = []
+        for name, text in (("ours", ours), ("base", base), ("theirs", theirs)):
+            path = os.path.join(d, name)
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(text)
+            paths.append(path)
+        cmd = ["git", "merge-file", "-p"]
+        for label in labels:
+            cmd += ["-L", label]
+        out = subprocess.run(cmd + paths, capture_output=True, text=True, encoding="utf-8")
+    if out.returncode < 0 or out.returncode > 127:
+        raise RuntimeError(f"git merge-file failed: {out.stderr.strip()}")
+    return out.stdout, out.returncode
+
+
+def _note_key(note):
+    """A note without its line numbers, which move when lines are added above."""
+    return re.sub(r"\bline \d+\b", "line N", note)
+
+
+def merge(base_source, ours_source, theirs_source, current, modules, cogs,
+          package=PACKAGE, rewrites=DEFAULT_REWRITES, notes=None):
+    """Carry edits made to an old one-file bot.py into the package as it is now.
+
+    base_source    the one-file bot.py they started from
+    theirs_source  their edited one-file bot.py
+    ours_source    the one-file bot.py the package was generated from (SOURCE_COMMIT)
+    current        {path: text} of the generated files on disk now, hand edits included
+
+    Two three-way merges. First the one-file level: their edits (base to theirs) go
+    onto ours, so lines this branch added that their file never had are kept. Then
+    each generated file: the change from split(ours) to split(merged) goes onto the
+    file on disk, so edits made by hand to the package since the split are kept.
+
+    Returns (files, conflicts): the files that change, and the ones among them that
+    hold conflict markers. Raises MergeConflict when the first merge conflicts and
+    SplitError when the merged bot.py does not split.
+    """
+    notes = [] if notes is None else notes
+    merged, n = merge_text(base_source, ours_source, theirs_source,
+                           ("this branch", "their base", "their bot.py"))
+    if n:
+        raise MergeConflict([f"bot.py: {n} conflict(s) between their edits and this branch's edits"],
+                            merged)
+    was_notes, now_notes = [], []
+    was = split(ours_source, modules, cogs, package=package, rewrites=rewrites, notes=was_notes)
+    now = split(merged, modules, cogs, package=package, rewrites=rewrites, notes=now_notes)
+    # Only what their edits brought is news; notes the package already had are not.
+    seen = {_note_key(n) for n in was_notes}
+    notes.extend(n for n in now_notes if _note_key(n) not in seen)
+    files, conflicts = {}, []
+    for path in sorted(set(was) | set(now)):
+        old, new, disk = was.get(path), now.get(path), current.get(path)
+        if old == new or disk == new:
+            continue
+        if new is None:
+            notes.append(f"{path} is no longer generated; delete it if nothing imports it")
+            continue
+        if disk is None and old is not None:
+            notes.append(f"{path} was deleted by hand but their edits change it; left deleted")
+            continue
+        if disk is None or disk == old:
+            files[path] = new
+            continue
+        text, n = merge_text(old or "", disk, new, ("package now", "package as generated", "with their edits"))
+        files[path] = text
+        if n:
+            conflicts.append(path)
+    return files, conflicts
+
+
 # ---- CLI ---------------------------------------------------------------------
+
+def _read_bot(spec):
+    """bot.py from a file path, or from a commit."""
+    if os.path.isfile(spec):
+        with open(spec, encoding="utf-8") as f:
+            return f.read(), spec
+    out = subprocess.run(["git", "show", f"{spec}:bot.py"], cwd=ROOT, capture_output=True, text=True)
+    if out.returncode:
+        sys.exit(out.stderr.strip())
+    return out.stdout, f"{spec}:bot.py"
+
 
 def _read_source(args):
     if args.source:
-        with open(args.source, encoding="utf-8") as f:
-            return f.read(), args.source
+        return _read_bot(args.source)
     rev = args.from_commit or SOURCE_COMMIT
     if not rev:
         sys.exit("no source: pass --source PATH or --from-commit REV (SOURCE_COMMIT is not set)")
-    out = subprocess.run(["git", "show", f"{rev}:bot.py"], cwd=ROOT, capture_output=True, text=True)
-    if out.returncode:
-        sys.exit(out.stderr.strip())
-    return out.stdout, f"{rev}:bot.py"
+    return _read_bot(rev)
+
+
+def _merge_main(args):
+    if not args.base:
+        sys.exit("--merge needs --base: the commit (or file) their bot.py started from")
+    theirs, theirs_label = _read_bot(args.merge)
+    base, base_label = _read_bot(args.base)
+    ours, _ = _read_bot(SOURCE_COMMIT)
+    current = {}
+    for dirpath, _dirs, names in os.walk(os.path.join(ROOT, PACKAGE)):
+        for n in names:
+            if n.endswith(".py"):
+                full = os.path.join(dirpath, n)
+                with open(full, encoding="utf-8") as f:
+                    current[os.path.relpath(full, ROOT).replace(os.sep, "/")] = f.read()
+    with open(os.path.join(ROOT, "bot.py"), encoding="utf-8") as f:
+        current["bot.py"] = f.read()
+    notes = []
+    try:
+        files, conflicts = merge(base, ours, theirs, current, MODULES, COGS, notes=notes)
+    except MergeConflict as e:
+        out = os.path.join(ROOT, MERGED_NAME)
+        with open(out, "w", encoding="utf-8") as f:
+            f.write(e.text)
+        for p in e.problems:
+            print("  -", p)
+        print(f"wrote {MERGED_NAME} with conflict markers (<<<<<<<). Resolve them, then run:\n"
+              f"  python3 tools/split_bot.py --merge {MERGED_NAME} --base {SOURCE_COMMIT}")
+        return 1
+    except SplitError as e:
+        print(f"merging {theirs_label} (from {base_label}) gave a bot.py that does not split:")
+        for p in e.problems:
+            print("  -", p)
+        return 2
+    for n in notes:
+        print("note:", n)
+    for path, text in sorted(files.items()):
+        full = os.path.join(ROOT, path)
+        os.makedirs(os.path.dirname(full) or ".", exist_ok=True)
+        with open(full, "w", encoding="utf-8") as f:
+            f.write(text)
+        print("CONFLICT" if path in conflicts else "updated ", path)
+    if conflicts:
+        print(f"{len(conflicts)} file(s) have conflict markers (<<<<<<<): resolve them, "
+              "then run python3 tools/run_tests.py")
+        return 1
+    print(f"merged {theirs_label} (from {base_label}) into {len(files)} file(s); "
+          "now run python3 tools/run_tests.py")
+    return 0
 
 
 def main(argv=None):
@@ -829,7 +983,11 @@ def main(argv=None):
     ap.add_argument("--source")
     ap.add_argument("--from-commit")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--merge", metavar="THEIR_BOT_PY")
+    ap.add_argument("--base", metavar="COMMIT_OR_FILE")
     args = ap.parse_args(argv)
+    if args.merge:
+        return _merge_main(args)
     source, label = _read_source(args)
     notes = []
     try:

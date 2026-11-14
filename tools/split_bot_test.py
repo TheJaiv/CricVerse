@@ -393,6 +393,92 @@ def test_missing_anchor_is_an_error():
     expect_error(BASE, [("m1.py", "CHARLIE"), ("m2.py", "ALPHA")], "out of table order")
 
 
+def test_missing_anchor_reported_once():
+    text = expect_error(BASE, [("m1.py", "ALPHA"), ("m3.py", "NOPE"), ("m2.py", "CHARLIE")], "'NOPE'")
+    assert len(text.splitlines()) == 1 and "out of table order" not in text, text
+
+
+# ---- merge: edits made to an old one-file bot.py, carried into the package ----
+
+THEIR_EDIT = BASE.replace("return os.sep", "return os.sep * 2")
+
+
+def merge_case(base, ours, theirs, hand=(), mods=BASE_MODS):
+    """Split `ours` (the package's source), apply hand edits to the generated files,
+    then merge their edits (base -> theirs) into it."""
+    pkg = f"splitpkg{next(_ids)}"
+    modules = [(f"{pkg}/{p}", anchor, f"{p} of the test") for p, anchor in mods]
+    current = S.split(ours, modules, [], package=pkg, rewrites=())
+    for rel, old, new in hand:
+        path = f"{pkg}/{rel}"
+        assert current[path].count(old) == 1, (path, old)
+        current[path] = current[path].replace(old, new)
+    files, conflicts = S.merge(base, ours, theirs, current, modules, [], package=pkg, rewrites=())
+    return pkg, files, conflicts
+
+
+def test_merge_carries_their_edit_and_keeps_hand_edits():
+    pkg, files, conflicts = merge_case(
+        BASE, BASE, THEIR_EDIT, hand=[("m1.py", "return ALPHA + 1", "return ALPHA + 1  # hand")])
+    m1 = files[f"{pkg}/m1.py"]
+    assert "return os.sep * 2" in m1 and "return ALPHA + 1  # hand" in m1, m1
+    assert conflicts == [] and f"{pkg}/m2.py" not in files, (conflicts, sorted(files))
+
+
+def test_merge_keeps_branch_only_edits():
+    ours = BASE.replace("ALPHA = 1\n", "ALPHA = 1\nBRANCH = 7\n")
+    pkg, files, conflicts = merge_case(BASE, ours, THEIR_EDIT)
+    m1 = files[f"{pkg}/m1.py"]
+    assert "BRANCH = 7" in m1 and "return os.sep * 2" in m1 and not conflicts, m1
+
+
+def test_merge_needs_no_new_anchor_in_their_base():
+    ours = BASE + "\nECHO = 5\n"
+    pkg, files, conflicts = merge_case(BASE, ours, THEIR_EDIT, mods=BASE_MODS + [("m3.py", "ECHO")])
+    assert "return os.sep * 2" in files[f"{pkg}/m1.py"] and f"{pkg}/m3.py" not in files and not conflicts
+
+
+def test_merge_their_new_function_lands_in_its_module():
+    theirs = BASE.replace("QUEUE = deque()\n", "QUEUE = deque()\n\n\ndef their_new():\n    return QUEUE\n")
+    pkg, files, conflicts = merge_case(BASE, BASE, theirs)
+    assert "def their_new():" in files[f"{pkg}/m2.py"] and f"{pkg}/m1.py" not in files and not conflicts
+
+
+def test_merge_conflicting_hand_edit_marks_the_file():
+    pkg, files, conflicts = merge_case(
+        BASE, BASE, THEIR_EDIT, hand=[("m1.py", "return os.sep", "return os.sep * 3")])
+    assert conflicts == [f"{pkg}/m1.py"], conflicts
+    m1 = files[f"{pkg}/m1.py"]
+    assert "<<<<<<<" in m1 and "os.sep * 2" in m1 and "os.sep * 3" in m1, m1
+
+
+def test_merge_one_file_conflict_is_an_error():
+    try:
+        merge_case(BASE, BASE.replace("DELTA = 4", "DELTA = 5"), BASE.replace("DELTA = 4", "DELTA = 6"))
+    except S.MergeConflict as e:
+        assert "conflict" in "\n".join(e.problems)
+        assert "<<<<<<<" in e.text and "DELTA = 5" in e.text and "DELTA = 6" in e.text, e.text
+        return
+    raise AssertionError("merge did not stop on a conflict in bot.py")
+
+
+def test_merge_reports_only_new_notes():
+    dup = BASE.replace("ALPHA = 1\n", "ALPHA = 1\nSEEN = {}\n").replace("DELTA = 4\n", "DELTA = 4\nSEEN = {}\n")
+    pkg = f"splitpkg{next(_ids)}"
+    modules = [(f"{pkg}/{p}", anchor, f"{p} of the test") for p, anchor in BASE_MODS]
+    current = S.split(dup, modules, [], package=pkg, rewrites=())
+    theirs = dup.replace("return os.sep", "return os.sep * 2").replace("ALPHA = 1\n", "ALPHA = 1\nNEW1 = 1\n")
+    notes = []
+    files, _ = S.merge(dup, dup, theirs, current, modules, [], package=pkg, rewrites=(), notes=notes)
+    assert files and notes == [], notes
+
+
+def test_merge_without_their_edits_changes_nothing():
+    _pkg, files, conflicts = merge_case(
+        BASE, BASE, BASE, hand=[("m1.py", "return ALPHA + 1", "return ALPHA + 1  # hand")])
+    assert files == {} and conflicts == [], (files, conflicts)
+
+
 def main():
     tests = [(n, f) for n, f in globals().items() if n.startswith("test_") and callable(f)]
     failed = 0

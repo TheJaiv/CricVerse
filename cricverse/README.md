@@ -93,30 +93,46 @@ and listeners from base classes too, so each would register six times.
 ## Bringing over edits made to the old one-file `bot.py`
 
 If someone changed the one-file `bot.py` somewhere else (for example on a branch that
-started before the split), the splitter can carry those changes into the package
-instead of copying them by hand:
+started before the split), `--merge` carries those changes into the package instead
+of copying them by hand. It keeps everything else: changes this branch made to
+`bot.py` before the split, and edits made to the package by hand since.
 
 1. Save their one-file `bot.py` somewhere outside the package, for example
-   `/tmp/old_bot.py`, or note the commit it is in.
-2. Run one of:
+   `/tmp/their_bot.py`, or note the commit it is in. Also find the commit their copy
+   started from (their base). For the owner's copy that was snapshotted on
+   2026-11-13 the base is `93d20e8`.
+2. Run:
    ```
-   python3 tools/split_bot.py --source /tmp/old_bot.py
-   python3 tools/split_bot.py --from-commit <commit>
+   python3 tools/split_bot.py --merge /tmp/their_bot.py --base 93d20e8
    ```
-   This rewrites every generated file in `cricverse/` and `bot.py`. Then look at
-   `git diff`: it shows exactly what their edits changed.
-3. If the splitter stops with an error, the messages say what to do. The usual ones:
+   (`--merge` and `--base` each take a file path or a commit.) It prints every file
+   it changed. Look at `git diff`: it shows exactly what their edits changed.
+3. Lines both sides changed come out as conflict markers (`<<<<<<<`), with three
+   parts: the package now, the package as generated, and with their edits. Keep what
+   both sides meant (often: this branch's line plus their change next to it), delete
+   the markers. A conflict in the one-file merge itself stops before touching the
+   package and writes `bot.merged.py`; fix that file, then run
+   `python3 tools/split_bot.py --merge bot.merged.py --base <SOURCE_COMMIT>`.
+4. If the splitter stops with an error, the messages say what to do. The usual ones:
    - a new top-level name is used while a module loads but defined in a later module:
      move that module's anchor in the `MODULES` table, or move the new code;
    - a new prefix command is in no cog: add its method name to a row of `COGS`;
    - a name is defined twice in different modules: rename one of them.
-4. Run `python3 tools/run_tests.py`.
+5. Run `python3 tools/run_tests.py`. If their edits changed a command on purpose,
+   update the registry snapshot (next section).
 
-This only works while `cricverse/` still matches what the splitter makes. Once the
-package has been edited by hand, running the splitter would overwrite those edits;
-`python3 tools/split_bot.py --check` tells you whether it still matches the commit in
-`SOURCE_COMMIT`. After that point, make changes in the package directly. Nothing in
-CI runs `--check`, so editing the package by hand is fine.
+New top-level code lands in the module that holds the statement above it.
+
+How it works: first it merges their edits (their base to their file) into the
+one-file `bot.py` at `SOURCE_COMMIT`, the one the package was generated from. Then,
+for each generated file, it merges the change their edits make to the split output
+into the file as it is on disk.
+
+`--source` and `--from-commit` still exist, but they regenerate every file from one
+`bot.py` and so overwrite every edit made to the package since; use them only to
+rebuild from scratch. `python3 tools/split_bot.py --check` tells you whether the
+package still matches the commit in `SOURCE_COMMIT` exactly (after the A3 render
+changes it no longer does, which is expected). Nothing in CI runs `--check`.
 
 ## When you change commands on purpose
 

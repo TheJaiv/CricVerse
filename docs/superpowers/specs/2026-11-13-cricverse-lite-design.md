@@ -169,8 +169,11 @@ the one-file `bot.py` from git and writes `cricverse/` (31 modules by a table of
 anchor names, plus 8 files under `cogs/`) and a 242-line `bot.py`; no line inside a function
 or class changed except two rewrites (`add_cog(PrefixCog(self))` becomes
 `add_prefix_cogs(self)`, and the optimizer worker path climbs to the repo root). It is
-tested on fake sources (`tools/split_bot_test.py`, 24 tests) and `--check` confirms
-the tree matches its output. Layout differs from the target above: `render/` has
+tested on fake sources (`tools/split_bot_test.py`, 33 tests) and `--check` confirmed
+the tree matched its output at the split. `--merge THEIR_BOT_PY --base COMMIT` carries
+edits made to an old one-file `bot.py` into the package with two three-way merges
+(one-file level, then per generated file), so neither this branch's pre-split changes
+nor later hand edits to the package are lost. Layout differs from the target above: `render/` has
 `embeds`, `scorecard`, `full_scorecard`, `emoji`, `themes`, `ccodi`, `tbecs` (fonts
 were already in `core/fonts.py`); views are `lobby`, `setup`, `over_hub`,
 `global_board`; match flow is `match/flow.py`; the rest are feature modules
