@@ -4,7 +4,7 @@ import discord
 from discord.ext import tasks
 import asyncio
 import time
-from core.subscription_manager import load_data_from_bin, load_tournament_data_from_bin
+from core.subscription_manager import load_data_from_bin, load_tournament_data_from_bin, flush_saves
 from core import global_stats as gstats
 from core import backup as _backup
 from core.owners import ADMIN_DISCORD_ID
@@ -119,6 +119,12 @@ async def _stats_shutdown_backup():
     except Exception as e:
         print(f"Shutdown stats backup failed: {e}")
     finally:
+        # Let queued Mongo saves finish before the process goes (core/save_queue.py).
+        try:
+            if not await asyncio.to_thread(flush_saves, 15.0):
+                print("Shutdown: some saves were still running after 15s")
+        except Exception as e:
+            print(f"Shutdown save flush failed: {e}")
         await bot.close()
 
 @bot.event

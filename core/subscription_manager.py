@@ -3,9 +3,9 @@ import re
 import copy
 import datetime
 import certifi
-from threading import Thread
 from urllib.parse import quote_plus, unquote_plus
 from pymongo import MongoClient
+from core.save_queue import CoalescingWriter
 
 MONGO_URI = os.environ.get("MONGO_URI")
 MONGO_DB  = os.environ.get("MONGO_DB", "cricket_bot")
@@ -215,23 +215,29 @@ def save_tournament_data_to_bin(snapshot=None):
         db = _get_db()
 
         # TBECS: shard each completed match's heavy fields (full scorecard + stats_delta)
-        # into its own doc, then strip them from the skeleton. `data` is a deep copy, so
-        # mutating it here never touches the live in-memory tournament. Only matches not
-        # yet persisted are written, so a normal save touches just the one new match.
+        # into its own doc, and write the skeleton without them. The skeleton is built
+        # from shallow copies, so `data` itself is never changed: a failed save can be
+        # retried with the same snapshot and still finds the heavy fields. Only matches
+        # not yet persisted are written, so a normal save touches just the one new match.
         new_match_docs = []
+        stripped = []
         for t in tbecs:
             sid = str(t.get("server_id"))
+            schedule = []
             for m in t.get("schedule", []):
                 res = m.get("result")
-                if not res:
-                    continue
-                mid = m.get("match_id")
-                heavy = {k: res.get(k) for k in _TBECS_HEAVY_FIELDS if res.get(k) is not None}
-                if heavy and (sid, mid) not in _tbecs_persisted:
-                    new_match_docs.append({"_id": f"tbecsmatch_{sid}_{mid}",
-                                           "server_id": sid, "match_id": mid, "heavy": heavy})
-                for k in _TBECS_HEAVY_FIELDS:
-                    res.pop(k, None)   # reattached from the match doc on load
+                if res:
+                    mid = m.get("match_id")
+                    heavy = {k: res.get(k) for k in _TBECS_HEAVY_FIELDS if res.get(k) is not None}
+                    if heavy and (sid, mid) not in _tbecs_persisted:
+                        new_match_docs.append({"_id": f"tbecsmatch_{sid}_{mid}",
+                                               "server_id": sid, "match_id": mid, "heavy": heavy})
+                    if any(k in res for k in _TBECS_HEAVY_FIELDS):
+                        # reattached from the match doc on load
+                        m = {**m, "result": {k: v for k, v in res.items() if k not in _TBECS_HEAVY_FIELDS}}
+                schedule.append(m)
+            stripped.append({**t, "schedule": schedule} if "schedule" in t else t)
+        tbecs = stripped
         # Persist the heavy match docs BEFORE the skeleton, so the light skeleton is never
         # written ahead of the data it references (a mid-save crash can't orphan a match).
         if new_match_docs:
@@ -257,15 +263,28 @@ def save_tournament_data_to_bin(snapshot=None):
         print(f"MongoDB Tournament Save Error: {e}")
         return False
 
+# One background writer per document group (core/save_queue.py): saves run one at a
+# time and in order, so an older copy can no longer land after a newer one, and a burst
+# of requests while a save runs becomes one follow-up save of the newest data.
+_MAIN_WRITER = CoalescingWriter("main", lambda: save_data_to_bin())
+_TOURNAMENT_WRITER = CoalescingWriter("tournaments", lambda snap: save_tournament_data_to_bin(snap))
+
 def async_save_to_bin():
-    Thread(target=save_data_to_bin).start()
+    _MAIN_WRITER.request()
 
 def async_save_tournament_to_bin():
     # Deep-copy on THIS (event-loop) thread to capture a consistent snapshot, then hand
-    # the immutable copy to the background writer. Prevents "dict changed size during
-    # iteration" / lost updates when several tournament matches finish near-simultaneously.
+    # the copy to the background writer. Prevents "dict changed size during iteration"
+    # when several tournament matches finish near-simultaneously.
     snapshot = copy.deepcopy(DB_CACHE.get("tournaments", []))
-    Thread(target=save_tournament_data_to_bin, args=(snapshot,)).start()
+    _TOURNAMENT_WRITER.request(snapshot)
+
+def flush_saves(timeout=20.0):
+    """Block until queued saves are written (shutdown). False if time ran out."""
+    import time as _time
+    end = _time.monotonic() + timeout
+    ok = _MAIN_WRITER.flush(timeout)
+    return _TOURNAMENT_WRITER.flush(max(0.0, end - _time.monotonic())) and ok
 
 _CMD_DIGEST_ID = "command_sync_state"
 
