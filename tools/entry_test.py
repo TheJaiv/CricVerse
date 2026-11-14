@@ -49,6 +49,9 @@ def running(name):
 
 ok(bot.active_games is running("active_games"), "`import bot` gives the running module's active_games")
 ok(bot.bot is running("bot"), "`import bot` gives the running CricketBot, not a second one")
+from discord.ext import commands as _commands
+ok(isinstance(bot.bot, _commands.AutoShardedBot) and bot.bot.shard_count is None,
+   "the bot is auto-sharded and lets Discord pick the shard count")
 from bot import _match_max_wickets  # noqa: E402
 ok(_match_max_wickets is running("_match_max_wickets"), "`from bot import` resolves to the running module")
 

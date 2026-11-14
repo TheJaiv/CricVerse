@@ -29,7 +29,10 @@ def _format_match_no_label(fmt: str) -> str:
     display = {"t20": "T20", "odi": "ODI", "test": "TEST"}.get(fmt, fmt.upper())
     return f"{display}-Match No {c.get(fmt, 0)}"
 
-class CricketBot(SlashBridgeMixin, commands.Bot):
+# AutoShardedBot asks Discord how many shards it needs at login. Below 2,500 servers
+# that is one shard, which costs the same as a plain Bot; past it, sharding is already
+# in place. on_ready fires once every shard is ready.
+class CricketBot(SlashBridgeMixin, commands.AutoShardedBot):
     def __init__(self):
         intents = discord.Intents.default()
         intents.message_content = True

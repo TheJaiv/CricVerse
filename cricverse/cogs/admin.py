@@ -170,6 +170,7 @@ class AdminCog(PrefixCogBase):
             ("Peak RSS", mb(_mem.peak_rss_mb())),
             ("Threads", threading.active_count()),
             ("Guilds", len(self.bot.guilds)),
+            ("Shards", getattr(self.bot, "shard_count", None) or 1),
             ("Cached messages", len(self.bot.cached_messages)),
             ("Careers cached", careers),
             ("Logo URL cache", f"{len(logos)} files, {sum(map(len, logos)) / 1048576:.1f} MB"),
