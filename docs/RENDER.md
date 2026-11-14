@@ -20,6 +20,7 @@ Set these in the service's **Environment** tab. Secrets never go in the repo.
 | `LOG_CHANNEL_ID` | channel for bot logs | optional |
 | `CAREER_MODE`, `CAREER_PUBLIC`, `CAREER_GUI`, `CAREER_GUI_EDIT_INTERVAL` | see `.env.example` | |
 | `MALLOC_ARENA_MAX` | `2` | **new**, see below |
+| `CRICVERSE_RENDER_WORKERS` | leave unset (2) | optional, see below |
 
 `PORT` is set by Render itself. When it is present the bot opens a tiny HTTP endpoint
 on it (any GET or HEAD returns `Cricket Bot is alive and running!`), which is what
@@ -35,6 +36,14 @@ The bot already applies this cap itself as its very first action and returns fre
 memory to the system every 5 minutes. Setting the variable in the dashboard as well
 makes sure the cap is in place even before Python starts. Adding it causes one
 redeploy; nothing else changes.
+
+### `CRICVERSE_RENDER_WORKERS`
+
+Every image (scorecards, tables, career and live cards) is drawn on a small pool of
+worker threads, so a render never freezes the bot. At most this many images are drawn
+at once; the rest wait their turn. Each render holds a few full-size images in
+memory, so the default of 2 also keeps memory spikes small. Raise it only if images
+are slow to arrive during busy tournament days and the instance has memory to spare.
 
 ## Checking memory from Discord
 
