@@ -22,6 +22,7 @@ from league.custom_tournament import (
     build_custom_status_pages, build_custom_standings_message,
     custom_config_summary_lines, stage_letters as custom_stage_letters,
 )
+from core.render_pool import run_render
 
 # Tournament pitch & weather conditions
 # Canonical engine lists (mirror the PitchWeatherView dropdowns in bot.py).
@@ -1499,7 +1500,7 @@ class FixturesView(discord.ui.View):
         await interaction.response.defer()
         if not self.showing_image:
             try:
-                buf = generate_theme_fixtures_image(self.tourney, self.team_name)
+                buf = await run_render(generate_theme_fixtures_image, self.tourney, self.team_name)
             except Exception as e:
                 print(f"Fixtures image render failed: {e}")
                 return await interaction.followup.send(f"⚠️ Couldn't render the fixtures image: {e}", ephemeral=True)
@@ -3929,7 +3930,7 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
                 return await interaction.response.send_message("❌ Attachment must be an image file.", ephemeral=True)
             try:
                 img_bytes = await logo_image.read()
-                team[field] = compress_logo_bytes(img_bytes)
+                team[field] = await run_render(compress_logo_bytes, img_bytes)
             except Exception:
                 team[field] = logo_image.url
             save_tournament(tourney)
@@ -3989,11 +3990,11 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
                 if tourney.get("tournament_type") == "tbecs":
                     try:
                         from cricverse.render.tbecs import generate_tbecs_scorecard_from_data
-                        img_buf = generate_tbecs_scorecard_from_data(full_data)
+                        img_buf = await run_render(generate_tbecs_scorecard_from_data, full_data)
                     except Exception as _te:
                         print(f"TBECS card failed for match {match_id}, using generic: {_te}")
                 if img_buf is None:
-                    img_buf = generate_scorecard_from_data(full_data)
+                    img_buf = await run_render(generate_scorecard_from_data, full_data)
                 file = discord.File(fp=img_buf, filename=f"scorecard_m{match_id}.png")
                 await interaction.followup.send(embed=embed, file=file)
                 sent = True
@@ -4418,7 +4419,7 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
                         _buf = None
                         if tourney.get("tournament_type") == "ccodi":
                             try:
-                                _buf = generate_ccodi_scorecard_from_data(_full)
+                                _buf = await run_render(generate_ccodi_scorecard_from_data, _full)
                             except Exception as _ce:
                                 print(f"CCODI gallery card failed, using generic: {_ce}")
                         elif tourney.get("tournament_type") == "tbecs":
@@ -4426,13 +4427,13 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
                             # rather than dropping a generic card into the channel.
                             try:
                                 from cricverse.render.tbecs import generate_tbecs_scorecard_from_data
-                                _buf = generate_tbecs_scorecard_from_data(_full)
+                                _buf = await run_render(generate_tbecs_scorecard_from_data, _full)
                             except Exception as _ce:
                                 print(f"TBECS gallery card failed, skipping post: {_ce}")
                             if _buf is None:
                                 raise RuntimeError("TBECS gallery card unavailable - post skipped")
                         if _buf is None:
-                            _buf = generate_scorecard_from_data(_full)
+                            _buf = await run_render(generate_scorecard_from_data, _full)
                         _rl = _tm_round_label(m_data)
                         await sc_ch.send(f"**Match #{m_data['match_id']}** · {_rl}",
                                          file=discord.File(fp=_buf, filename=f"scorecard_m{m_data['match_id']}.png"))
@@ -4630,13 +4631,13 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
                 has_ko = any(m.get("stage") == "knockout" for m in sched)
                 files = []
                 if has_ko:
-                    files.append(discord.File(fp=generate_tbecs_bracket(tourney), filename="tbecs_bracket.png"))
-                    files.append(discord.File(fp=generate_tbecs_super20_table(tourney), filename="tbecs_super20.png"))
+                    files.append(discord.File(fp=await run_render(generate_tbecs_bracket, tourney), filename="tbecs_bracket.png"))
+                    files.append(discord.File(fp=await run_render(generate_tbecs_super20_table, tourney), filename="tbecs_super20.png"))
                 elif has_s20:
-                    files.append(discord.File(fp=generate_tbecs_super20_table(tourney), filename="tbecs_super20.png"))
+                    files.append(discord.File(fp=await run_render(generate_tbecs_super20_table, tourney), filename="tbecs_super20.png"))
                 else:
                     for grp in ("A", "B"):
-                        files.append(discord.File(fp=generate_tbecs_group_table(tourney, grp),
+                        files.append(discord.File(fp=await run_render(generate_tbecs_group_table, tourney, grp),
                                                   filename=f"tbecs_group_{grp}.png"))
                 return await interaction.followup.send(files=files)
             except Exception as _e:
@@ -4651,7 +4652,7 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
             if not super8_matches and not ko_matches:
                 # Group stage only - single image, no navigation needed
                 try:
-                    buf = generate_t20wc_points_table(tourney)
+                    buf = await run_render(generate_t20wc_points_table, tourney)
                     return await interaction.followup.send(file=discord.File(fp=buf, filename="points_table.png"))
                 except Exception as e:
                     print(f"Points table image failed: {e}")
@@ -4659,19 +4660,19 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
             # Build available pages
             pages = []
             try:
-                s16_buf = generate_t20wc_points_table(tourney)
+                s16_buf = await run_render(generate_t20wc_points_table, tourney)
                 pages.append(("Group Stage", "points_table.png", s16_buf))
             except Exception as e:
                 print(f"Super16 table failed: {e}")
             if super8_matches:
                 try:
-                    s8_buf = generate_t20wc_super8_table(tourney)
+                    s8_buf = await run_render(generate_t20wc_super8_table, tourney)
                     pages.append(("Super 8", "super8_table.png", s8_buf))
                 except Exception as e:
                     print(f"Super8 table failed: {e}")
             if ko_matches:
                 try:
-                    ko_buf = generate_t20wc_knockouts_image(tourney)
+                    ko_buf = await run_render(generate_t20wc_knockouts_image, tourney)
                     if ko_buf:
                         pages.append(("Knockouts", "knockouts.png", ko_buf))
                 except Exception as e:
@@ -4710,7 +4711,7 @@ class TournamentCog(commands.GroupCog, group_name="tournament"):
         _theme = event_theme(tourney)
         if _theme:
             try:
-                buf = generate_theme_points_table(tourney)
+                buf = await run_render(generate_theme_points_table, tourney)
                 return await interaction.followup.send(file=discord.File(fp=buf, filename=f"{_theme}_points_table.png"))
             except Exception as e:
                 print(f"{_theme.upper()} points table failed, using default: {e}")

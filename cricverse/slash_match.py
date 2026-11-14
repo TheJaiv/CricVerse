@@ -22,6 +22,7 @@ from cricverse.state import (
     active_test_matches, bot, setup_states,
 )
 from cricverse.views.setup import FormatSelectView, MatchSetupState
+from core.render_pool import run_render
 
 
 # The Slash Command Initialization
@@ -601,7 +602,7 @@ async def _test_finish_match(match: TestMatchObj, channel_id: int, channel):
             print(f"Conditions stats record failed (test): {_cs_err}")
     result_text = match.result or "Match Drawn"
     try:
-        file = discord.File(fp=generate_test_summary_image(match), filename="test_summary.png")
+        file = discord.File(fp=await run_render(generate_test_summary_image, match), filename="test_summary.png")
         await channel.send(
             f"🏆 **Test Match Complete · {result_text}**\n"
             f"-# 📊 Summary shown — tap **Full Scorecard** for the detailed card.",
@@ -627,7 +628,7 @@ async def _test_finish_match(match: TestMatchObj, channel_id: int, channel):
             try:
                 log_channel = bot.get_channel(int(log_channel_id))
                 if log_channel:
-                    log_file = discord.File(fp=generate_test_summary_image(match), filename="test_summary.png")
+                    log_file = discord.File(fp=await run_render(generate_test_summary_image, match), filename="test_summary.png")
                     t1 = match.team1["name"]
                     t2 = match.team2["name"]
                     _cardlink = f"\n🔗 Scorecard: {scorecard_msg.jump_url}" if scorecard_msg else ""

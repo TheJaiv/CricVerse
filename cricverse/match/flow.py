@@ -15,6 +15,7 @@ from cricverse.sim import _live_team, build_second_innings, execute_ball_math, g
 from cricverse.render.embeds import render_embed_scoreboard, render_full_scorecard_embed
 from cricverse.render.scorecard import extract_scorecard_players, generate_final_score_image
 from cricverse.render.ccodi import generate_tournament_score_image
+from core.render_pool import run_render
 
 
 
@@ -582,12 +583,12 @@ async def handle_innings_end(interaction_context, match: CricketMatch):
     channel = interaction_context if isinstance(interaction_context, discord.TextChannel) else interaction_context.channel
 
     if match.current_innings_num == 1:
-        img_buf = _career_summary_image(match)
+        img_buf = await run_render(_career_summary_image, match)
         if img_buf is None:
             if getattr(match, "tournament_server_id", None):
-                img_buf = generate_tournament_score_image(match)
+                img_buf = await run_render(generate_tournament_score_image, match)
             else:
-                img_buf = generate_final_score_image(match)
+                img_buf = await run_render(generate_final_score_image, match)
         file = discord.File(fp=img_buf, filename="innings1_score.png")
         embed_full = render_full_scorecard_embed(match, 1)
 
@@ -674,7 +675,7 @@ async def handle_innings_end(interaction_context, match: CricketMatch):
             if getattr(match, "original_format_overs", match.format_overs) != 50:
                 # Show the completed (tied) scoreboard before the Super Over begins.
                 try:
-                    _tie_img = generate_tournament_score_image(match) if getattr(match, "tournament_server_id", None) else generate_final_score_image(match)
+                    _tie_img = await run_render(generate_tournament_score_image, match) if getattr(match, "tournament_server_id", None) else await run_render(generate_final_score_image, match)
                     await channel.send(
                         "🤝 **SCORES LEVEL — THE MATCH IS TIED!** Final scoreboard before the Super Over:",
                         file=discord.File(fp=_tie_img, filename="tied_scoreboard.png"),
@@ -724,17 +725,17 @@ async def handle_innings_end(interaction_context, match: CricketMatch):
         # always uses match_to_finalize (the main match) so stats/standings/bracket stay correct.
         img_match = match if is_so_finish else match_to_finalize
         try:
-            img_buf = _career_summary_image(img_match, final=True)
+            img_buf = await run_render(_career_summary_image, img_match, final=True)
             if img_buf is None:
                 if getattr(img_match, "tournament_server_id", None):
-                    img_buf = generate_tournament_score_image(img_match)
+                    img_buf = await run_render(generate_tournament_score_image, img_match)
                 else:
-                    img_buf = generate_final_score_image(img_match)
+                    img_buf = await run_render(generate_final_score_image, img_match)
             embed_full = render_full_scorecard_embed(img_match, 2)
         except Exception as _img_err:
             print(f"Summary image failed ({'super over' if is_so_finish else 'match'}): {_img_err}")
             try:
-                img_buf = generate_final_score_image(match_to_finalize)
+                img_buf = await run_render(generate_final_score_image, match_to_finalize)
                 embed_full = render_full_scorecard_embed(match_to_finalize, 2)
             except Exception as _img_err2:
                 # Even the fallback render failed - keep going so the match is still cleaned up.

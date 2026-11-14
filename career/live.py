@@ -23,6 +23,7 @@ from career import snapshot as SNAP
 from career import ballfeed as BF
 from career.ui import broadcast as BC
 from career.ui import motion as MO
+from core.render_pool import run_render
 
 # Minimum seconds between two edits of the same live card. Interactive career
 # matches wait on human button presses anyway, so this only bites during the
@@ -63,7 +64,7 @@ class Session:
         self.failed = False             # one hard failure disables the card for the match
 
     async def _render(self, state):
-        return await asyncio.to_thread(BC.render_live_card, state)
+        return await run_render(BC.render_live_card, state)
 
     async def push(self, match, career=None, force=False):
         """Show the ball that just happened.
@@ -90,7 +91,7 @@ class Session:
         await self.highlight(match)
         try:
             state = SNAP.build_broadcast_state(match, career)
-            buf = await asyncio.to_thread(BC.render_live_card, state)
+            buf = await run_render(BC.render_live_card, state)
             old = self.message
             msg = await self.channel.send(file=discord.File(buf, filename="live.png"))
             self.message = msg
@@ -140,7 +141,7 @@ class Session:
             return
         self.shown_ball = self._key(rec)
         try:
-            buf = await asyncio.to_thread(MO.build_replay_gif, rec)
+            buf = await run_render(MO.build_replay_gif, rec)
             await self.channel.send(file=discord.File(buf, filename="replay.gif"))
             self.gifs_sent += 1
             self.last_gif_ball = self._key(rec)
@@ -156,7 +157,7 @@ class Session:
         if not rec:
             return
         try:
-            buf = await asyncio.to_thread(MO.build_drs_gif, rec, verdict)
+            buf = await run_render(MO.build_drs_gif, rec, verdict)
             await self.channel.send(file=discord.File(buf, filename="drs.gif"))
         except Exception as e:
             print(f"career drs clip failed: {e}")
@@ -281,7 +282,7 @@ async def turn(channel, match, prompt, view=None, career=None):
     if not s.failed:
         try:
             state = SNAP.build_broadcast_state(match, career)
-            buf = await asyncio.to_thread(BC.render_live_card, state)
+            buf = await run_render(BC.render_live_card, state)
             file = discord.File(buf, filename="live.png")
             if same_ball:
                 await old.edit(content=prompt, attachments=[file], view=view)
@@ -351,7 +352,7 @@ async def post_innings_charts(channel, innings):
     try:
         team = innings.batting_team["name"]
         files = []
-        buf = await asyncio.to_thread(
+        buf = await run_render(
             BC.render_manhattan, hist, f"RUNS PER OVER · {team.upper()}")
         files.append(discord.File(buf, filename="manhattan.png"))
 
@@ -361,7 +362,7 @@ async def post_innings_charts(channel, innings):
             if st.runs_scored > best:
                 top, best = name, st.runs_scored
         if top and best >= 10:
-            wbuf = await asyncio.to_thread(BC.render_wagon_wheel, hist, top)
+            wbuf = await run_render(BC.render_wagon_wheel, hist, top)
             files.append(discord.File(wbuf, filename="wagon.png"))
 
         await channel.send(files=files)

@@ -17,6 +17,7 @@ from cricverse.career_matches import (
     ScenarioConfirmView, start_club_match, start_debut_match, start_season_match,
 )
 from cricverse.cogs.base import PrefixCogBase
+from core.render_pool import run_render
 
 
 class CareerCog(PrefixCogBase):
@@ -43,7 +44,7 @@ class CareerCog(PrefixCogBase):
         if not career:
             who = "You don't" if target.id == ctx.author.id else f"{target.display_name} doesn't"
             return await ctx.send(f"❌ {who} have a career yet. Use `cv start_career` to begin.")
-        await ctx.send(file=discord.File(career_ui.render_career_card(career), "career_card.png"))
+        await ctx.send(file=discord.File(await run_render(career_ui.render_career_card, career), "career_card.png"))
 
     @commands.command(name="leaderboard", aliases=["lb", "top", "rankings"], help="Career rankings — OVR / coins / club wins.\nUsage: leaderboard")
     async def leaderboard(self, ctx):

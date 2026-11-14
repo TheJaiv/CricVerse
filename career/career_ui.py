@@ -10,6 +10,9 @@ import discord
 from PIL import Image, ImageDraw, ImageFont
 
 from career import career_manager as CM
+from core.render_pool import run_render
+
+
 def _font(size, bold=True):
     paths = (
         # Linux (server)
@@ -258,7 +261,7 @@ class _NameModal(discord.ui.Modal, title="Name Your Player"):
             content=(f"🎉 **Career created — {name}!**  All-Rounder · {ms['emoji']} **{ms['label']}** batter · "
                      f"{bt['emoji']} **{bt['label']}** bowler · **{CM.BASE_OVR} OVR** {career['tier']}.\n"
                      f"Next: pass your **`cv debut`** to unlock your official card!"),
-            file=discord.File(render_career_card(career), "career_card.png"),
+            file=discord.File(await run_render(render_career_card, career), "career_card.png"),
         )
         try:
             if getattr(p, "message", None):

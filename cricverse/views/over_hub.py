@@ -22,6 +22,7 @@ from cricverse.match.flow import (
     advance_match_loop, handle_innings_end, loop_current_innings_bbb,
     loop_current_innings_simulation,
 )
+from core.render_pool import run_render
 
 
 # ---- Over hub & interactive menus ----
@@ -427,7 +428,7 @@ async def prompt_over_pacing_hub(interaction, match: CricketMatch, open_control=
         _fname = os.path.basename(_logo_file)
         embed.set_thumbnail(url=f"attachment://{_fname}")
         sent = await channel.send(msg, embed=embed, view=view,
-                                  file=discord.File(_theme_logo_bytes(_logo_file), filename=_fname))
+                                  file=discord.File(await run_render(_theme_logo_bytes, _logo_file), filename=_fname))
     else:
         sent = await channel.send(msg, embed=embed, view=view)
 

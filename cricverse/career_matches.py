@@ -8,6 +8,7 @@ from cricverse.state import active_games, active_setups
 from cricverse.guards import _touch_channel
 from cricverse.models.match import ClubMatch, CricketMatch, InningsState, _is_bot_uid
 from cricverse.views.over_hub import _career_turn, _end_career_broadcast, prompt_bowler_then_hub
+from core.render_pool import run_render
 
 
 
@@ -126,7 +127,7 @@ async def handle_debut_end(interaction_context, match: CricketMatch):
             description=f"{line}\n\nYour official card is **unlocked**. Earn coins with `cv daily`, then `cv upgrade` to climb the tiers.",
             color=discord.Color.green())
         await channel.send(embed=e)
-        await channel.send(file=discord.File(career_ui.render_career_card(career), "career_card.png"))
+        await channel.send(file=discord.File(await run_render(career_ui.render_career_card, career), "career_card.png"))
         # Grant the starting tier role (Bronze) on debut so everyone has a role from day one.
         try:
             guild = getattr(channel, "guild", None)

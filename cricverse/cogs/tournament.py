@@ -46,6 +46,7 @@ from cricverse.views.setup import _has_wk, format_xi_display, parse_pasted_roste
 from cricverse.players import _batting_order, _best_xi, _player_overall, resolve_default_xi
 from cricverse.owner import to_bool
 from cricverse.cogs.base import PrefixCogBase
+from core.render_pool import run_render
 
 
 class TournamentPrefixCog(PrefixCogBase):
@@ -735,7 +736,7 @@ class TournamentPrefixCog(PrefixCogBase):
             await ctx.send(embed=embed, view=view)
 
         if t_type == "t20_world_cup":
-            ko_buf = generate_t20wc_knockouts_image(tourney)
+            ko_buf = await run_render(generate_t20wc_knockouts_image, tourney)
             if ko_buf:
                 await ctx.send(file=discord.File(ko_buf, filename="knockouts.png"))
 
@@ -2502,7 +2503,7 @@ class TournamentPrefixCog(PrefixCogBase):
                 # Compressed to a small fixed size - an un-resized upload stored raw
                 # is how a tournament with many teams (e.g. TBECS) blows Mongo's 16MB
                 # document cap on a LATER, unrelated save.
-                team[field] = compress_logo_bytes(img_bytes)
+                team[field] = await run_render(compress_logo_bytes, img_bytes)
             except Exception:
                 team[field] = att.url
             save_tournament(tourney)
@@ -2547,7 +2548,7 @@ class TournamentPrefixCog(PrefixCogBase):
                 return await ctx.send("❌ Attachment must be an image file.")
             try:
                 img_bytes = await att.read()
-                tourney["scoreboard_logo"] = compress_logo_bytes(img_bytes)
+                tourney["scoreboard_logo"] = await run_render(compress_logo_bytes, img_bytes)
             except Exception:
                 tourney["scoreboard_logo"] = att.url
             save_tournament(tourney)
@@ -2734,16 +2735,16 @@ class TournamentPrefixCog(PrefixCogBase):
                 img_buf = None
                 if tourney.get("tournament_type") == "ccodi":
                     try:
-                        img_buf = generate_ccodi_scorecard_from_data(full_data)
+                        img_buf = await run_render(generate_ccodi_scorecard_from_data, full_data)
                     except Exception as _ce:
                         print(f"CCODI stored-card render failed, using generic: {_ce}")
                 elif tourney.get("tournament_type") == "tbecs":
                     try:
-                        img_buf = generate_tbecs_scorecard_from_data(full_data)
+                        img_buf = await run_render(generate_tbecs_scorecard_from_data, full_data)
                     except Exception as _ce:
                         print(f"TBECS stored-card render failed, using generic: {_ce}")
                 if img_buf is None:
-                    img_buf = generate_scorecard_from_data(full_data)
+                    img_buf = await run_render(generate_scorecard_from_data, full_data)
                 file = discord.File(fp=img_buf, filename=f"scorecard_m{match_id}.png")
                 await ctx.send(embed=embed, file=file)
                 sent = True
@@ -3098,11 +3099,11 @@ class TournamentPrefixCog(PrefixCogBase):
                 buf = None
                 if tourney.get("tournament_type") == "ccodi":
                     try:
-                        buf = generate_ccodi_scorecard_from_data(full)
+                        buf = await run_render(generate_ccodi_scorecard_from_data, full)
                     except Exception as _ce:
                         print(f"CCODI stored-card render failed, using generic: {_ce}")
                 if buf is None:
-                    buf = generate_scorecard_from_data(full)
+                    buf = await run_render(generate_scorecard_from_data, full)
                 r_label = f"Round {m['round']}" if isinstance(m.get("round"), int) else m.get("round", "")
                 await ch.send(f"**Match #{m['match_id']}** · {r_label}",
                               file=discord.File(fp=buf, filename=f"scorecard_m{m['match_id']}.png"))
@@ -3476,13 +3477,13 @@ class TournamentPrefixCog(PrefixCogBase):
                     return await ctx.send("❌ No schedule yet — `cvt start` first.")
                 files = []
                 if any(m.get("stage") == "knockout" for m in sched):
-                    files.append(discord.File(fp=generate_tbecs_bracket(tourney), filename="tbecs_bracket.png"))
-                    files.append(discord.File(fp=generate_tbecs_super20_table(tourney), filename="tbecs_super20.png"))
+                    files.append(discord.File(fp=await run_render(generate_tbecs_bracket, tourney), filename="tbecs_bracket.png"))
+                    files.append(discord.File(fp=await run_render(generate_tbecs_super20_table, tourney), filename="tbecs_super20.png"))
                 elif any(m.get("stage") == TBECS_SUPER_STAGE for m in sched):
-                    files.append(discord.File(fp=generate_tbecs_super20_table(tourney), filename="tbecs_super20.png"))
+                    files.append(discord.File(fp=await run_render(generate_tbecs_super20_table, tourney), filename="tbecs_super20.png"))
                 else:
                     for grp in ("A", "B"):
-                        files.append(discord.File(fp=generate_tbecs_group_table(tourney, grp),
+                        files.append(discord.File(fp=await run_render(generate_tbecs_group_table, tourney, grp),
                                                   filename=f"tbecs_group_{grp}.png"))
                 return await ctx.send(files=files)
             except Exception as _e:
@@ -3494,7 +3495,7 @@ class TournamentPrefixCog(PrefixCogBase):
         if tourney.get("tournament_type") == "ccodi":
             from league.tournament_manager import get_group_standings, generate_ccodi_points_table
             try:
-                buf = generate_ccodi_points_table(tourney)
+                buf = await run_render(generate_ccodi_points_table, tourney)
                 ko = [m for m in tourney.get("schedule", []) if m.get("stage") == "knockout"]
                 ko_txt = None
                 if ko:
@@ -3538,7 +3539,7 @@ class TournamentPrefixCog(PrefixCogBase):
             if not super8_matches and not ko_matches:
                 # Group stage only - single image, no navigation needed
                 try:
-                    buf = generate_t20wc_points_table(tourney)
+                    buf = await run_render(generate_t20wc_points_table, tourney)
                     return await ctx.send(file=discord.File(fp=buf, filename="points_table.png"))
                 except Exception as e:
                     print(f"Points table image failed: {e}")
@@ -3546,19 +3547,19 @@ class TournamentPrefixCog(PrefixCogBase):
             # Build available pages
             pages = []
             try:
-                s16_buf = generate_t20wc_points_table(tourney)
+                s16_buf = await run_render(generate_t20wc_points_table, tourney)
                 pages.append(("Group Stage", "points_table.png", s16_buf))
             except Exception as e:
                 print(f"Super16 table failed: {e}")
             if super8_matches:
                 try:
-                    s8_buf = generate_t20wc_super8_table(tourney)
+                    s8_buf = await run_render(generate_t20wc_super8_table, tourney)
                     pages.append(("Super 8", "super8_table.png", s8_buf))
                 except Exception as e:
                     print(f"Super8 table failed: {e}")
             if ko_matches:
                 try:
-                    ko_buf = generate_t20wc_knockouts_image(tourney)
+                    ko_buf = await run_render(generate_t20wc_knockouts_image, tourney)
                     if ko_buf:
                         pages.append(("Knockouts", "knockouts.png", ko_buf))
                 except Exception as e:
@@ -3593,7 +3594,7 @@ class TournamentPrefixCog(PrefixCogBase):
         _theme = event_theme(tourney)
         if _theme:
             try:
-                buf = generate_theme_points_table(tourney)
+                buf = await run_render(generate_theme_points_table, tourney)
                 return await ctx.send(file=discord.File(fp=buf, filename=f"{_theme}_points_table.png"))
             except Exception as e:
                 print(f"{_theme.upper()} points table failed, using default: {e}")

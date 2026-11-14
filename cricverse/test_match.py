@@ -33,6 +33,7 @@ from cricverse.slash_match import (
     TestMultipleOversModal, _render_test_innings_embed, _render_test_session_embed,
     _test_finish_match, _test_post_innings_logic, _test_take_snapshot, render_test_embed,
 )
+from core.render_pool import run_render
 
 
 
@@ -882,7 +883,7 @@ async def on_start_tournament_match(channel, manager_id, tourney, match_data):
     if tourney.get("tournament_type") == "t20_world_cup":
         r_label = match_data.get("round", f"Match {match_data['match_id']}")
         try:
-            banner_buf = generate_t20wc_match_banner(tourney, match_data)
+            banner_buf = await run_render(generate_t20wc_match_banner, tourney, match_data)
             await channel.send(
                 f"🏆 **{tourney['name']}** — **{r_label}**\n<@{p1_id}> vs <@{p2_id}>",
                 file=discord.File(banner_buf, filename="match_banner.png")

@@ -30,6 +30,7 @@ from cricverse.views.setup import MatchSetupState, ask_pitch_and_weather, parse_
 from cricverse.players import _player_overall
 from cricverse.admin_db import log_db_update
 from cricverse.owner import DraftModeView, _AI_TEAM_NAMES
+from core.render_pool import run_render
 
 class PrefixCogBase(commands.Cog):
 
@@ -616,7 +617,7 @@ class PrefixCogBase(commands.Cog):
                 return await channel.send(err)
             # Teams that never submitted a colour/logo get distinct defaults now, so
             # every scorecard/table/bracket renders complete from match one.
-            n_col, n_logo = tbecs_fill_default_identity(tourney)
+            n_col, n_logo = await run_render(tbecs_fill_default_identity, tourney)
             tbecs_generate_group_stage(tourney)
             tourney["status"] = "active"
             tourney["current_match_idx"] = 0
