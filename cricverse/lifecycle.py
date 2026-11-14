@@ -6,6 +6,7 @@ import asyncio
 import time
 from core.subscription_manager import load_data_from_bin, load_tournament_data_from_bin
 from core import global_stats as gstats
+from core import backup as _backup
 from core.owners import ADMIN_DISCORD_ID
 from cricverse.access import CAREER_MODE_ENABLED, load_careers
 from cricverse.state import active_test_matches, bot
@@ -44,6 +45,21 @@ async def global_stats_backup():
         gstats.clear_dirty()
     except Exception as e:
         print(f"Periodic stats backup failed: {e}")
+
+@tasks.loop(hours=1)
+async def weekly_db_backup():
+    """Weekly export of the whole database to the owner (core/backup.py). Checks
+    hourly; the last successful backup time lives in Mongo, so restarts don't
+    reset the week. Off when CRICVERSE_BACKUP_DAYS=0 or MONGO_URI is unset."""
+    await _backup.maybe_backup(bot)
+
+
+@weekly_db_backup.before_loop
+async def _backup_wait():
+    # Let boot (cache loads, command sync) finish before a possible first backup.
+    await bot.wait_until_ready()
+    await asyncio.sleep(300)
+
 
 @tasks.loop(minutes=5)
 async def memory_trim():
@@ -129,6 +145,8 @@ async def on_ready():
         reap_idle_matches.start()
     if not memory_trim.is_running():
         memory_trim.start()
+    if not weekly_db_backup.is_running():
+        weekly_db_backup.start()
     print("Memory Cache Loaded and Ready.")
 
 @bot.listen('on_interaction')

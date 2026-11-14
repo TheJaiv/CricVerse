@@ -1,6 +1,9 @@
 """Owner and server settings: sync, memory, player database, tiers, channels."""
 from core import memory as _mem
 from core.fonts import font_cache_entries
+from core import errors as _errors
+from core import backup as _backup
+import logging
 import discord
 from discord.ext import commands
 import re
@@ -33,6 +36,8 @@ from cricverse.admin_db import (
 from cricverse.owner import CSVSyncConfirmView, CustomHelpCommand
 from cricverse.csv_import import _parse_players_csv
 from cricverse.cogs.base import PrefixCogBase
+
+_log = logging.getLogger("cricverse.commands")
 
 
 class AdminCog(PrefixCogBase):
@@ -67,9 +72,11 @@ class AdminCog(PrefixCogBase):
             usage = ctx.command.help.split("Usage: ")[1] if ctx.command.help and "Usage: " in ctx.command.help else f"{ctx.command.name} [arguments...]"
             await _safe_send(f"❌ **Invalid Usage!** {ctx.author.mention}, the correct format is:\n`{ctx.prefix}{usage}`")
         else:
-            import traceback as _tb
-            print(f"An error occurred in a prefix command '{ctx.command}': {orig!r}")
-            _tb.print_exception(type(orig), orig, orig.__traceback__)
+            _log.error("command %s failed: %r", ctx.command, orig,
+                       exc_info=(type(orig), orig, orig.__traceback__))
+            _errors.report(orig, command=str(ctx.command),
+                           slash=ctx.interaction is not None,
+                           guild=getattr(ctx.guild, "id", None))
             # Surface the real error to the owner/admins to speed up debugging.
             try:
                 _is_admin = (ctx.author.id in OWNER_IDS
@@ -117,6 +124,32 @@ class AdminCog(PrefixCogBase):
             except Exception as e:
                 return await ctx.send(f"❌ Sync failed: `{e}`")
         await ctx.send(f"✅ Slash commands {status}. (Global syncs can take a few minutes to appear.)")
+
+    @commands.command(name="backup",
+                      help="[OWNER] Export the database now and send the files (also runs weekly). `backup status` shows the last run.\nUsage: backup [status]")
+    async def backup(self, ctx, action: str = ""):
+        if ctx.author.id not in OWNER_IDS:
+            return await ctx.send("❌ Owner only.")
+        if not _backup.mongo_configured():
+            return await ctx.send("❌ MONGO_URI is not set; there is nothing to back up.")
+        if action.lower() == "status":
+            from core.subscription_manager import _get_db
+            db = await asyncio.to_thread(_get_db)
+            st = await asyncio.to_thread(_backup.read_state, db)
+            every = _backup.interval_days()
+            return await ctx.send(
+                f"🗄️ Last good backup: **{st.get('last_ok') or 'never'}**\n"
+                f"Last attempt: {st.get('last_try') or 'never'}\n"
+                f"Result: {st.get('last_summary') or '-'}\n"
+                f"Schedule: {'every %g days' % every if every > 0 else 'off (CRICVERSE_BACKUP_DAYS=0)'}")
+        await ctx.send("🗄️ Backing up the database… the files arrive in the backup channel or your DMs.")
+        try:
+            summary = await _backup.backup_to_discord(self.bot, "manual")
+        except Exception as e:
+            _log.error("manual backup failed: %r", e, exc_info=True)
+            _errors.report(e, command="backup")
+            return await ctx.send(f"❌ Backup failed: {e}")
+        await ctx.send(f"✅ {summary}")
 
     @commands.command(name="memstats", aliases=["mem"],
                       help="[OWNER] Memory use and cache sizes. `memstats trim` hands freed memory back to the OS first.\nUsage: memstats [trim]")

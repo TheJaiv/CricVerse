@@ -41,6 +41,13 @@
    0
   ],
   [
+   "backup",
+   [],
+   "[OWNER] Export the database now and send the files (also runs weekly). `backup status` shows the last run.\nUsage: backup [status]",
+   "[action]",
+   0
+  ],
+  [
    "balance",
    [
     "bal",
@@ -1765,6 +1772,19 @@
      "user",
      "user",
      true,
+     []
+    ]
+   ]
+  ],
+  [
+   "1",
+   "owner backup",
+   "[OWNER] Export the database now and send the files (also runs weekly). `backup status` shows the la…",
+   [
+    [
+     "action",
+     "string",
+     false,
      []
     ]
    ]

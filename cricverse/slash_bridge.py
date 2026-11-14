@@ -128,6 +128,7 @@ GLOBAL_GROUPS: Dict[str, Tuple[str, Mapping]] = {
 HOME_GROUPS: Dict[str, Tuple[str, Mapping]] = {
     "owner": ("Owner tools", {
         "authadmin": "authadmin",
+        "backup": "backup",
         "cleanduplicates": "cleanduplicates",
         "dump_cache": "dump_cache",
         "expiring_tiers": "expiring_tiers",

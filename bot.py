@@ -211,6 +211,12 @@ def __getattr__(name):
 
 if __name__ == "__main__":
     import time as _time
+    from core import errors as _errors
+
+    # One log format for the bot and discord.py (Render's log view is searchable),
+    # and Sentry when SENTRY_DSN is set. See docs/RENDER.md.
+    _errors.setup_logging()
+    _errors.init_error_reporting()
 
     # The keep-alive web server exists ONLY to satisfy PaaS free tiers that kill a
     # service with no open HTTP port / no inbound traffic (Render, Railway, ...). Those
@@ -227,7 +233,7 @@ if __name__ == "__main__":
         print("CRITICAL ERROR: DISCORD_TOKEN environment variable is missing!")
     else:
         try:
-            bot.run(TOKEN)
+            bot.run(TOKEN, log_handler=None)  # logging already set up above
         except discord.HTTPException as e:
             # 429 at login == Cloudflare error 1015: the HOST'S IP is rate-limited, which
             # on shared PaaS addresses is usually a neighbour's doing, not ours. Exiting

@@ -7,6 +7,23 @@ done from the Render dashboard or from Discord.
 The start command is `python bot.py`. `bot.py` is a short entry point; the bot's code
 is in the `cricverse/` package (see `cricverse/README.md`).
 
+## Service settings
+
+The service is configured in the dashboard, not in a file in the repo (there is no
+`render.yaml`). What the bot expects:
+
+| Setting | Value |
+| --- | --- |
+| Runtime | Python 3 (3.11 or newer) |
+| Build command | `pip install -r requirements.txt` |
+| Start command | `python bot.py` |
+| Health check path | `/` (any path works; see `PORT` below) |
+| Auto-Deploy | on, from `main` |
+| Instances | exactly 1 (two copies would answer every command twice) |
+
+The bot keeps everything it needs in MongoDB, so it needs no persistent disk, and a
+restart or redeploy loses nothing except matches that were in progress.
+
 ## Environment variables
 
 Set these in the service's **Environment** tab. Secrets never go in the repo.
@@ -22,6 +39,11 @@ Set these in the service's **Environment** tab. Secrets never go in the repo.
 | `MALLOC_ARENA_MAX` | `2` | **new**, see below |
 | `CRICVERSE_RENDER_WORKERS` | leave unset (2) | optional, see below |
 | `CRICVERSE_HOME_GUILD_ID` | your own server's ID | optional, see below |
+| `SENTRY_DSN` | Sentry project DSN | optional, see "Errors" |
+| `SENTRY_ENVIRONMENT` | `production` | default if unset |
+| `CRICVERSE_LOG_LEVEL` | `INFO` | default if unset; `DEBUG` for more detail |
+| `CRICVERSE_BACKUP_DAYS` | `7` | default if unset; `0` turns weekly backups off |
+| `CRICVERSE_BACKUP_CHANNEL_ID` | a private channel's ID | optional, see "Database backups" |
 
 `PORT` is set by Render itself. When it is present the bot opens a tiny HTTP endpoint
 on it (any GET or HEAD returns `Cricket Bot is alive and running!`), which is what
@@ -56,6 +78,68 @@ checks that the caller is an owner. Leave it unset to keep the owner tools prefi
 Slash command lists are uploaded to Discord at boot only when they changed. After a
 deploy that changes commands, Discord can take a minute to show them; `cv sync`
 forces an upload.
+
+## Logs
+
+Everything the bot and discord.py log goes to Render's **Logs** tab, one line per
+message, starting with the level and where it came from:
+
+```
+INFO    cricverse: error reporting on (Sentry)
+ERROR   cricverse.commands: command profile failed: KeyError('team')
+```
+
+Type `ERROR` in the log search box to see only failures. A failing command logs its
+full traceback right below that line. Older parts of the bot still print plain lines
+without a level; they show up in the same place.
+
+## Errors (Sentry, optional)
+
+The logs only go back so far, and nobody reads them every day. Sentry
+(sentry.io, free tier is enough) collects every command failure in one place, groups
+repeats together, and can email you when a new kind of error appears.
+
+1. Create a free Sentry account and a **Python** project.
+2. Copy the project's DSN (Settings, Client Keys) into `SENTRY_DSN` on Render.
+
+From the next deploy, every failing command and every error logged with a traceback
+is sent to Sentry with the command name and server ID. No message text, user names
+or IP addresses are sent. Leave `SENTRY_DSN` unset and the bot never loads Sentry at
+all, so it costs no memory.
+
+## Database backups
+
+MongoDB Atlas's free tier keeps no backups, so the bot makes its own: once a week it
+exports every collection and sends the files to the owner as a DM (or to the channel
+in `CRICVERSE_BACKUP_CHANNEL_ID`, if set; use a private channel, the files hold every
+player's data).
+
+- One file per collection, `careers.jsonl.gz`, `main.jsonl.gz`, and so on. A large
+  collection is split into `tournaments.part1.jsonl.gz`, `.part2`, ... so every file
+  stays under Discord's upload limit.
+- The week is counted from the last backup that was sent, and that time is stored
+  in the database, so restarts and deploys don't reset it. A failed backup is tried
+  again six hours later.
+- `cv backup` (owner only, also `/owner backup`) makes one right now, and
+  `cv backup status` shows when the last one ran and what it sent.
+- The bot's DMs must be open to the owner; otherwise set `CRICVERSE_BACKUP_CHANNEL_ID`.
+
+### Restoring
+
+Each file holds one document per line in MongoDB's own JSON format, so dates and IDs
+come back exactly. Restore from your computer with MongoDB's free Database Tools
+(`mongoimport`), one file at a time:
+
+```
+gunzip -c careers.jsonl.gz | mongoimport --uri "<MONGO_URI>" --db cricket_bot \
+    --collection careers --mode upsert
+```
+
+For a split collection, run the command once per part. `--mode upsert` replaces
+documents that already exist and adds missing ones; to restore a collection exactly
+as it was, drop it in Atlas first and import without `--mode upsert`. Stop the bot
+(suspend the service on Render) while restoring, or it may write over the restored
+data from its memory.
 
 ## Checking memory from Discord
 

@@ -3,3 +3,4 @@ Pillow
 requests
 pymongo[srv]
 certifi
+sentry-sdk
