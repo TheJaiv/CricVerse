@@ -210,6 +210,27 @@ bytecode: 79.6 MB one-file, 78.9 MB split.
 - Blocking pymongo calls still on the event loop move to `asyncio.to_thread` (same bug
   class as the existing 10062 "Unknown interaction" note).
 
+As built: `core/render_pool.py` holds one `ThreadPoolExecutor` with 2 workers
+(`CRICVERSE_RENDER_WORKERS` overrides it) and `await run_render(fn, *args)`, which
+copies contextvars and re-raises errors in the caller like `asyncio.to_thread`. 58 render
+calls made straight from coroutines (scorecards, points tables, brackets, banners, career
+and live cards, logo recompression, default TBECS identities) now go through it, in 11
+files. The career live renders that already used `asyncio.to_thread` moved onto the pool
+so the two-render cap covers them. Five blocking Mongo calls moved to `asyncio.to_thread`:
+the `cv conditions` lookups and its format buttons, `cv conditionsreset`, and
+`cv delete_career`. `tools/render_offload_test.py` holds the renderer list and fails on
+any new direct render or listed Mongo call in a coroutine, an un-awaited `run_render`,
+or a missing import. Measured on Pillow 12.2: text drawing holds the GIL, so two renders
+do not draw text in parallel, but the loop now gets a turn every switch interval instead
+of freezing for the whole render; resizes release the GIL and do run in parallel.
+
+Left on the loop, on purpose: `CM.get_career` reaches Mongo only on a cache miss before
+the full career load and lives in owner code; `tbecs_forget_match` runs only when a
+result is reverted. The A0 note about making emoji downloads async with aiohttp is
+dropped: those downloads happen inside renders, which now run on the pool, so they no
+longer block the loop (a slow download holds one render worker for up to its 5-second
+timeout).
+
 ### A4. Hosting hygiene (Render)
 - No `render.yaml` blueprint: linking one that doesn't exactly match the live service
   can create a second paid service. Instead `docs/RENDER.md` records the dashboard

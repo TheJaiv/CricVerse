@@ -70,7 +70,7 @@ class StatsCog(PrefixCogBase):
                     return await ctx.send(f"❌ Invalid weather **{' '.join(parts[1:])}**.\nWeather: {', '.join(ALL_WEATHER)}")
 
         # formats with data for this scope drive both the default view and the buttons
-        avail = cstats.available_formats(pitch, weather)
+        avail = await asyncio.to_thread(cstats.available_formats, pitch, weather)
         if not avail:
             if weather:
                 return await ctx.send(f"📭 No matches recorded on **{pitch}** in **{weather}** yet.")
@@ -80,7 +80,7 @@ class StatsCog(PrefixCogBase):
 
         fmt = "t20" if "t20" in avail else avail[0]
         show_toss = _is_server_pro(ctx.author, ctx.guild)   # toss/bat-first win% = pros only
-        embed = _conditions_embed(pitch, weather, fmt, show_toss)
+        embed = await asyncio.to_thread(_conditions_embed, pitch, weather, fmt, show_toss)
         view = ConditionsView(pitch, weather, fmt, avail, show_toss) if len(avail) > 1 else None
         await ctx.send(embed=embed, view=view)
 
@@ -89,7 +89,7 @@ class StatsCog(PrefixCogBase):
     async def conditionsreset(self, ctx):
         if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
-        ok = cstats.reset()
+        ok = await asyncio.to_thread(cstats.reset)
         await ctx.send("🧹 Conditions tracker wiped." if ok else "❌ Reset failed — check MONGO_URI / logs.")
 
     @commands.command(name="exportstats", aliases=["exps"],

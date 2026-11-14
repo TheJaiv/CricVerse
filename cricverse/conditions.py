@@ -1,4 +1,5 @@
 """Pitch and weather embeds."""
+import asyncio
 import discord
 from core import conditions_stats as cstats
 from cricverse.stats_boards import _GS_FMT_EMOJI, _GS_FMT_LABELS
@@ -120,7 +121,7 @@ class ConditionsView(discord.ui.View):
             disabled=is_active)
 
         async def _flip(interaction: discord.Interaction, _f=fmt):
-            emb = _conditions_embed(self.pitch, self.weather, _f, self.show_toss)
+            emb = await asyncio.to_thread(_conditions_embed, self.pitch, self.weather, _f, self.show_toss)
             if emb is None:
                 return await interaction.response.send_message("No data for that format.", ephemeral=True)
             await interaction.response.edit_message(

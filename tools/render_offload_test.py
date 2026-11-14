@@ -8,7 +8,10 @@ and fails on:
   - a renderer called directly in the body of an `async def`;
   - a renderer handed to asyncio.to_thread / run_in_executor (bypasses the cap);
   - a `run_render(...)` call that is not awaited (would hand a coroutine to discord.File);
-  - a name in RENDERERS that no longer exists (renamed: update the list).
+  - a name in RENDERERS that no longer exists (renamed: update the list);
+  - a blocking Mongo call from BLOCKING_DB made directly in a coroutine
+    (those belong in asyncio.to_thread, so they never wait behind a render);
+  - a module that uses asyncio or run_render without importing it.
 
 A new render function belongs in RENDERERS. Calls inside a nested plain `def` or a
 lambda are not flagged: those run wherever their caller runs them.
@@ -36,6 +39,14 @@ RENDERERS = (
     "render_wagon_wheel", "render_manhattan", "build_replay_gif", "build_drs_gif",
     "tbecs_fill_default_identity", "generate_ccodi_points_table", "generate_t20wc_match_banner",
     "_theme_logo_bytes", "generate_theme_fixtures_image",
+)
+
+# Blocking Mongo calls that coroutines must hand to asyncio.to_thread, spelled the way
+# call sites write them. get_career is not here: it only reaches Mongo on a cache miss
+# before the full career load, and it lives in owner code.
+BLOCKING_DB = (
+    "cstats.available_formats", "cstats.reset", "cstats.overview", "cstats.pitch_summary",
+    "cstats.combo", "_conditions_embed", "CM.delete_career",
 )
 
 PASS = FAIL = 0
@@ -105,6 +116,9 @@ class _Scan(ast.NodeVisitor):
         for r in _ref_choices(handed) if handed is not None else ():
             if r in RENDERERS:
                 self._problem(node, r, "use run_render so the render pool's cap applies")
+        if self._in_async() and ast.unparse(node.func) in BLOCKING_DB:
+            self._problem(node, ast.unparse(node.func),
+                          "blocking Mongo call on the event loop; use asyncio.to_thread")
         if name == "run_render" and id(node) not in self.awaited:
             self._problem(node, "run_render", "run_render must be awaited")
         self.generic_visit(node)
@@ -115,6 +129,20 @@ def scan_source(text, path):
     s = _Scan(path)
     s.visit(ast.parse(text, path))
     return s.problems
+
+
+def unimported_helpers(text, path):
+    """A module that calls asyncio.to_thread or run_render must import the name; a
+    missing import would only fail as a NameError when that command runs."""
+    tree = ast.parse(text, path)
+    imported = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            imported |= {(a.asname or a.name).split(".")[0] for a in n.names}
+        elif isinstance(n, ast.ImportFrom):
+            imported |= {a.asname or a.name for a in n.names}
+    used = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id in ("asyncio", "run_render")}
+    return [f"{path} {name}: used but never imported" for name in sorted(used - imported)]
 
 
 def _files():
@@ -128,6 +156,7 @@ def scan_tree():
         problems += scan_source(text, f)
         defined |= {n.name for n in ast.walk(ast.parse(text, f))
                     if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        problems += unimported_helpers(text, f)
     for name in RENDERERS:
         if name not in defined:
             problems.append(f"RENDERERS {name}: renderer renamed or removed; update RENDERERS")
@@ -179,6 +208,12 @@ SELF_CHECKS = (
      "async def f(s):\n    return await loop.run_in_executor(None, render_wagon_wheel, s)\n", 1),
     ("to_thread with a conditional renderer is flagged",
      "async def f(m, c):\n    return await asyncio.to_thread(render_career_card if c else make_text, m)\n", 1),
+    ("blocking Mongo call in a coroutine is flagged",
+     "async def f():\n    ok = cstats.reset()\n", 1),
+    ("blocking Mongo call through to_thread passes",
+     "async def f():\n    ok = await asyncio.to_thread(cstats.reset)\n", 0),
+    ("blocking Mongo call in a nested plain def is not flagged",
+     "async def f(p):\n    def g():\n        return _conditions_embed(p, None, 't20')\n    return g\n", 0),
     ("to_thread with other work passes",
      "async def f():\n    return await asyncio.to_thread(save_data_to_bin)\n", 0),
 )
@@ -193,10 +228,15 @@ def main():
     for label, src, want in SELF_CHECKS:
         got = scan_source(src, "<sample>")
         ok(len(got) == want, f"{label} ({len(got)} problem(s))")
+    ok(len(unimported_helpers("async def f(m):\n    return await run_render(g, m)\n", "<sample>")) == 1,
+       "run_render without its import is flagged")
+    ok(not unimported_helpers("from core.render_pool import run_render\nimport asyncio\n"
+                              "async def f(m):\n    await asyncio.to_thread(h)\n    return await run_render(g, m)\n",
+                              "<sample>"), "imported run_render and asyncio pass")
     problems = scan_tree()
     for p in problems:
         print(f"       {p}")
-    ok(not problems, f"no renders on the event loop in {', '.join(SCAN_DIRS)} ({len(problems)} problem(s))")
+    ok(not problems, f"no renders or blocking Mongo calls on the event loop in {', '.join(SCAN_DIRS)} ({len(problems)} problem(s))")
     if FAIL:
         print(f"\n{FAIL} CHECK(S) FAILED, {PASS} passed")
         sys.exit(1)

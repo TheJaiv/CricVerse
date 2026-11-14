@@ -1,4 +1,5 @@
 """Career mode and the club match lobby."""
+import asyncio
 import discord
 from discord.ext import commands
 import csv
@@ -371,7 +372,7 @@ class CareerCog(PrefixCogBase):
             return await ctx.send("❌ Only the bot owner or an authorised admin can wipe another player's career.")
         if not CM.get_career(target.id):
             return await ctx.send(f"❌ {target.display_name} has no career to delete.")
-        ok = CM.delete_career(target.id)
+        ok = await asyncio.to_thread(CM.delete_career, target.id)
         await ctx.send(f"🗑️ Wiped **{target.display_name}**'s career — they can `cv start_career` fresh."
                        if ok else "❌ Delete failed (see logs).")
 
