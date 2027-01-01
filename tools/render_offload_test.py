@@ -31,26 +31,24 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 
-SCAN_DIRS = ("cricverse", "league", "career", "core", "engine")
+SCAN_DIRS = ("cricverse", "league", "core", "engine")
 
 RENDERERS = (
     "generate_scorecard_from_data", "generate_t20wc_points_table", "generate_tbecs_super20_table",
-    "generate_final_score_image", "render_career_card", "render_live_card",
+    "generate_final_score_image",
     "generate_t20wc_knockouts_image", "compress_logo_bytes", "generate_tbecs_scorecard_from_data",
     "generate_ccodi_scorecard_from_data", "generate_tournament_score_image",
     "generate_theme_points_table", "generate_t20wc_super8_table", "generate_tbecs_group_table",
-    "generate_tbecs_bracket", "_career_summary_image", "generate_test_summary_image",
-    "render_wagon_wheel", "render_manhattan", "build_replay_gif", "build_drs_gif",
+    "generate_tbecs_bracket", "generate_test_summary_image",
     "generate_test_scorecard_image", "generate_ccodi_points_table", "generate_t20wc_match_banner",
     "_theme_logo_bytes", "generate_theme_fixtures_image",
 )
 
 # Blocking Mongo calls that coroutines must hand to asyncio.to_thread, spelled the way
-# call sites write them. get_career is not here: it only reaches Mongo on a cache miss
-# before the full career load, and it lives in owner code.
+# call sites write them.
 BLOCKING_DB = (
     "cstats.available_formats", "cstats.reset", "cstats.overview", "cstats.pitch_summary",
-    "cstats.combo", "_conditions_embed", "CM.delete_career",
+    "cstats.combo", "_conditions_embed",
 )
 
 PASS = FAIL = 0
@@ -250,7 +248,7 @@ SELF_CHECKS = (
     ("direct call in a coroutine is flagged",
      "async def f(m):\n    x = generate_final_score_image(m)\n", 1),
     ("attribute call in a coroutine is flagged",
-     "async def f(s):\n    return BC.render_live_card(s)\n", 1),
+     "async def f(s):\n    return BC.generate_tbecs_bracket(s)\n", 1),
     ("call inside a nested plain def is not flagged",
      "async def f(m):\n    def g():\n        return generate_final_score_image(m)\n    return g\n", 0),
     ("call in a plain def is not flagged",
@@ -258,15 +256,15 @@ SELF_CHECKS = (
     ("awaited run_render passes",
      "async def f(m):\n    x = await run_render(generate_final_score_image, m)\n", 0),
     ("run_render inside discord.File args passes when awaited",
-     "async def f(m):\n    return discord.File(await run_render(render_career_card, m), 'c.png')\n", 0),
+     "async def f(m):\n    return discord.File(await run_render(generate_theme_points_table, m), 'c.png')\n", 0),
     ("bare run_render is flagged",
      "async def f(m):\n    x = run_render(generate_final_score_image, m)\n", 1),
     ("asyncio.to_thread with a renderer is flagged",
-     "async def f(s):\n    return await asyncio.to_thread(BC.render_live_card, s)\n", 1),
+     "async def f(s):\n    return await asyncio.to_thread(BC.generate_tbecs_bracket, s)\n", 1),
     ("run_in_executor with a renderer is flagged",
-     "async def f(s):\n    return await loop.run_in_executor(None, render_wagon_wheel, s)\n", 1),
+     "async def f(s):\n    return await loop.run_in_executor(None, generate_t20wc_super8_table, s)\n", 1),
     ("to_thread with a conditional renderer is flagged",
-     "async def f(m, c):\n    return await asyncio.to_thread(render_career_card if c else make_text, m)\n", 1),
+     "async def f(m, c):\n    return await asyncio.to_thread(generate_theme_points_table if c else make_text, m)\n", 1),
     ("blocking Mongo call in a coroutine is flagged",
      "async def f():\n    ok = cstats.reset()\n", 1),
     ("blocking Mongo call through to_thread passes",
@@ -278,23 +276,23 @@ SELF_CHECKS = (
     ("renderer passed to a helper is flagged",
      "async def f(self, i):\n    await self._swap(i, generate_test_summary_image, 'a.png')\n", 1),
     ("renderer stored in a table is flagged",
-     "GENS = {'card': render_career_card}\n", 1),
+     "GENS = {'card': generate_theme_points_table}\n", 1),
     ("attribute renderer passed as a value is flagged",
-     "def f(cb):\n    cb(BC.render_live_card)\n", 1),
+     "def f(cb):\n    cb(BC.generate_tbecs_bracket)\n", 1),
 )
 
 # (label, source, problems) for the interaction-window rule.
 WINDOW_CHECKS = (
     ("render after defer passes",
      "async def f(interaction):\n    await interaction.response.defer()\n"
-     "    b = await run_render(render_career_card, 1)\n", 0),
+     "    b = await run_render(generate_theme_points_table, 1)\n", 0),
     ("render before any response is flagged",
-     "async def f(interaction):\n    b = await run_render(render_career_card, 1)\n"
+     "async def f(interaction):\n    b = await run_render(generate_theme_points_table, 1)\n"
      "    await interaction.response.send_message(file=b)\n", 1),
     ("early error reply does not count as answering",
      "async def f(interaction, x):\n    if not x:\n"
      "        return await interaction.response.send_message('no')\n"
-     "    b = await run_render(render_career_card, 1)\n", 1),
+     "    b = await run_render(generate_theme_points_table, 1)\n", 1),
     ("defer inside the same returning branch counts",
      "async def f(interaction, img):\n    if img:\n"
      "        await interaction.response.defer()\n"
@@ -302,11 +300,11 @@ WINDOW_CHECKS = (
      "        return await interaction.followup.send('ok')\n", 0),
     ("render inside the response call's own arguments is flagged",
      "async def f(interaction):\n    await interaction.response.send_message(\n"
-     "        file=discord.File(await run_render(render_career_card, 1)))\n", 1),
+     "        file=discord.File(await run_render(generate_theme_points_table, 1)))\n", 1),
     ("coroutine without an interaction is not checked",
-     "async def f(channel):\n    b = await run_render(render_career_card, 1)\n", 0),
+     "async def f(channel):\n    b = await run_render(generate_theme_points_table, 1)\n", 0),
     ("listed channel.send coroutine is not checked",
-     "async def prompt_over_pacing_hub(interaction):\n    b = await run_render(render_career_card, 1)\n", 0),
+     "async def prompt_over_pacing_hub(interaction):\n    b = await run_render(generate_theme_points_table, 1)\n", 0),
 )
 
 

@@ -145,22 +145,7 @@ def render_embed_scoreboard(match: CricketMatch) -> discord.Embed:
     desc += f"**Timeline**\n{timeline_str}\n"
     
     balls_left = match.max_balls - innings.total_balls
-    if getattr(match, "is_scenario", False):
-        if getattr(match, "scenario_mode", "bat") == "bowl":
-            tgt = getattr(match, "scenario_wkt_target", 0)
-            ws = innings.bowling_stats.get(getattr(match, "scenario_player_name", ""))
-            got = ws.wickets_taken if ws else 0
-            desc += f"-# 🎳 Take **{tgt}** wickets — you have **{got}/{tgt}** ({balls_left} balls left)"
-        else:
-            tgt = getattr(match, "scenario_target", 0)
-            need = max(0, tgt - innings.total_runs)
-            desc += (f"-# 🎯 Chasing **{tgt}** — need **{need}** off {balls_left} balls"
-                     if need > 0 else f"-# 🏆 Target {tgt} reached!")
-    elif getattr(match, "is_debut", False):
-        need = max(0, _DEBUT_TARGET - innings.total_runs)
-        desc += (f"-# 🎯 Pass mark **{_DEBUT_TARGET}** team runs — **{need}** to go ({balls_left} balls left)"
-                 if need > 0 else f"-# ✅ Pass mark {_DEBUT_TARGET} reached!")
-    elif match.current_innings_num == 2:
+    if match.current_innings_num == 2:
         target = getattr(match, "target", match.innings1.total_runs + 1)
         target_needed = target - innings.total_runs
         if target_needed > 0 and balls_left > 0:
@@ -213,10 +198,3 @@ def render_full_scorecard_embed(match: CricketMatch, innings_num: int) -> discor
     embed.add_field(name="Bowling", value=bw_text, inline=False)
     
     return embed
-
-
-def _bind_later_names():
-    """Called by cricverse/__init__.py once every module has loaded: these
-    names are defined in modules later in the load order."""
-    global _DEBUT_TARGET
-    from cricverse.career_matches import _DEBUT_TARGET

@@ -152,12 +152,10 @@ def part_map():
     ok(not msg, f"no mapped command reads the invoking message ({msg})")
     dead = [c.prefix_name for c in leaves if b.get_command(c.prefix_name) is None]
     ok(not dead, f"every mirror points at a live prefix command ({dead})")
-    ok(all(b.get_command(c.prefix_name).qualified_name == c.prefix_name for c in leaves)
-       and b.get_command("career").name == "chelp",
-       "prefix commands keep their names and aliases (`cv career` is still the career guide)")
+    ok(all(b.get_command(c.prefix_name).qualified_name == c.prefix_name for c in leaves),
+       "prefix commands keep their names and aliases")
 
-    expect = {"career profile": "profile", "career coins daily": "daily",
-              "career lobby create": "create_match", "draft wins": "draft lb",
+    expect = {"draft wins": "draft lb",
               "team save": "saveteam", "game live": "livematches",
               "stats global": "globalstats", "server log_channel": "set_log_channel",
               "owner memstats": "memstats"}

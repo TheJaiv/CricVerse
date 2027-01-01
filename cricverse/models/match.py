@@ -1,4 +1,4 @@
-"""Test-player XIs, batter/bowler/innings state, CricketMatch and ClubMatch."""
+"""Test-player XIs, batter/bowler/innings state, CricketMatch."""
 import discord
 import random
 from core.subscription_manager import get_all_players
@@ -276,68 +276,15 @@ class CricketMatch:
 
 
 def _match_max_wickets(match):
-    """Wickets that end an innings. Default 10 (full XI); super-overs use 2; club
-    matches set `max_wickets` = squad size so the last batter bats alone, then it's all out."""
+    """Wickets that end an innings: 10 for a full XI, 2 in a super over."""
     if getattr(match, 'is_super_over', False):
         return 2
     return getattr(match, 'max_wickets', 10)
 
 
-class ClubMatch(CricketMatch):
-    """Career club match: per-player turn control. `get_striker_user_id` /
-    `get_bowler_user_id` resolve to the OWNER of the player currently batting / bowling
-    (so each player clicks their own action), while the captains drive the SELECTION
-    steps (openers, next batter, bowler) via the *_captain_id helpers."""
-    def get_striker_user_id(self):
-        inn = self.current_innings
-        try:
-            owner = inn.batting_team["players"][inn.current_striker_idx].get("owner_id")
-            if owner is not None:
-                return owner
-        except Exception:
-            pass
-        return super().get_striker_user_id()
-
-    def get_bowler_user_id(self):
-        inn = self.current_innings
-        try:
-            if inn and inn.current_bowler and inn.current_bowler.get("owner_id") is not None:
-                return inn.current_bowler["owner_id"]
-        except Exception:
-            pass
-        return super().get_bowler_user_id()
-
-    def _cap_of(self, team):
-        return getattr(self, "_caps", {}).get(team["name"]) if team else None
-
-    def batting_captain_id(self):
-        return self._cap_of(self.current_innings.batting_team) if self.current_innings else None
-
-    def bowling_captain_id(self):
-        return self._cap_of(self.current_innings.bowling_team) if self.current_innings else None
-
-
 def _is_bot_uid(uid):
-    """Club bots use negative pseudo-ids so no real Discord user can act for them."""
+    """Negative pseudo-ids stand for no real Discord user."""
     return uid is not None and uid < 0
-
-def _striker_is_bot(match):
-    try:
-        inn = match.current_innings
-        return bool(inn.batting_team["players"][inn.current_striker_idx].get("is_bot"))
-    except Exception:
-        return False
-
-def _bowler_is_bot(match):
-    try:
-        return bool(match.current_innings.current_bowler.get("is_bot"))
-    except Exception:
-        return False
-
-def _is_career_match(match):
-    """Career-mode match (club / debut / scenario) - fully interactive, no Auto-Ball / Sim."""
-    return bool(getattr(match, "is_club", False) or getattr(match, "is_debut", False)
-                or getattr(match, "is_scenario", False))
 
 
 def _bind_later_names():

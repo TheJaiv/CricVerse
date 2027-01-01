@@ -1,6 +1,6 @@
 """One small thread pool for Pillow renders, so image work never freezes the event loop.
 
-Scorecards, points tables, career cards and live-match cards are built with Pillow.
+Scorecards, points tables and live-match cards are built with Pillow.
 Called straight from a coroutine, a render blocks the whole bot for its full length:
 no heartbeats, no other commands, and interactions waiting on a response can expire.
 `await run_render(fn, *args)` runs the render on a worker thread instead.

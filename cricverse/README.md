@@ -12,7 +12,7 @@ checked in CI by `tools/command_registry_test.py` against the snapshot in
 ## How the modules load
 
 `cricverse/__init__.py` holds the old file's header (all the imports from `core/`,
-`league/`, `career/` and `engine/`, plus `tune_allocator()` and
+`league/` and `engine/`, plus `tune_allocator()` and
 `install_font_cache()`), then imports every module in `LOAD_ORDER`, which is the
 order the code had in the one-file `bot.py`.
 
@@ -39,12 +39,11 @@ should import from the module that holds the name.
 
 | Module | What is in it |
 |---|---|
-| `access.py` | Career flags, log channel, permission helpers and tier roles. |
-| `views/lobby.py` | Club lobby embed and the career leaderboard view. |
+| `access.py` | Log channel id. |
 | `state.py` | Match counters, the `CricketBot` class, the `bot` instance and live match registries (`active_games`, `active_setups`). |
 | `guards.py` | Idle-match reaper limits, channel activity, and who may control a match. |
 | `lifecycle.py` | Background loops, `on_ready` and interaction tracking. |
-| `models/match.py` | Test-player XIs, batter/bowler/innings state, `CricketMatch` and `ClubMatch`. |
+| `models/match.py` | Test-player XIs, batter/bowler/innings state, `CricketMatch`. |
 | `sim.py` | Simulation routing and the automatic impact player. |
 | `dummy.py` | Owner data-farm runs. |
 | `render/embeds.py` | Embed scoreboards. |
@@ -56,7 +55,6 @@ should import from the module that holds the name.
 | `render/tbecs.py` | TBECS scorecard. |
 | `match/flow.py` | Match progression, the match loops and super overs. |
 | `views/over_hub.py` | Over hub and the bowling, batting and DRS views. |
-| `career_matches.py` | Debut, scenario and club career matches. |
 | `views/setup.py` | Step-by-step match setup. |
 | `listener.py` | Chat input listener (`on_message`). |
 | `slash_match.py` | `/match` and Test match rendering. |
@@ -66,7 +64,7 @@ should import from the module that holds the name.
 | `players.py` | Player search, lists, and the add/update player modals. |
 | `admin_db.py` | Player update embeds and logging. |
 | `owner.py` | Owner slash commands, the help command class, draft view and CSV sync view. |
-| `slash_bridge.py` | Grouped slash versions of the prefix commands (`/career`, `/team`, `/owner`, ...). |
+| `slash_bridge.py` | Grouped slash versions of the prefix commands (`/team`, `/draft`, `/owner`, ...). |
 | `csv_import.py` | CSV player import parsing. |
 | `stats_boards.py` | Global stats boards. |
 | `conditions.py` | Pitch and weather embeds. |
@@ -84,7 +82,6 @@ cog of its top-level command; subcommands stay with their group.
 | `MatchCog` | `cogs/match.py` | Playing matches. |
 | `StatsCog` | `cogs/stats.py` | Global stats, conditions, match counts, player search and lists. |
 | `DraftCog` | `cogs/draft.py` | Draft, saved teams, best XI and pitch, dummy runs. |
-| `CareerCog` | `cogs/career.py` | Career mode and the club match lobby. |
 | `TournamentPrefixCog` | `cogs/tournament.py` | The `cv tournament` group (all its subcommands) and the squad shortcut. |
 
 `cogs/registry.py` has `add_prefix_cogs(bot)`, which `CricketBot.setup_hook` calls.
@@ -138,7 +135,7 @@ changes it no longer does, which is expected). Nothing in CI runs `--check`.
 ## Slash versions of prefix commands
 
 `slash_bridge.py` gives the everyday prefix commands grouped slash versions:
-`/career`, `/draft`, `/team`, `/game`, `/stats`, `/server` everywhere, and `/owner` in
+`/draft`, `/team`, `/game`, `/stats`, `/server` everywhere, and `/owner` in
 the home server only (`CRICVERSE_HOME_GUILD_ID`). Each one runs the prefix command's
 own callback, so there is one body per command and `cv <name>` is unchanged.
 

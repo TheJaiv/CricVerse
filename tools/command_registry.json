@@ -1,34 +1,12 @@
 {
  "prefix": [
   [
-   "addbot",
-   [
-    "ab",
-    "addai",
-    "bot"
-   ],
-   "Add an AI bot (avg of joined players) to the lobby (host).\nUsage: addbot  (alias: cv ab)",
-   "",
-   0
-  ],
-  [
    "addplayer",
    [
     "ap"
    ],
    "[ADMIN] Add player to DB.\nUsage: addplayer \"<name>\" <bat> <bowl> <role> <archetype>",
    "<name> <bat> <bowl> <role> <archetype>",
-   0
-  ],
-  [
-   "allratings",
-   [
-    "allcareers",
-    "careerlist",
-    "ratingsdump"
-   ],
-   "[OWNER] Every career and its current ratings.\nUsage: allratings [min_ovr]",
-   "[min_ovr=0]",
    0
   ],
   [
@@ -45,16 +23,6 @@
    [],
    "[OWNER] Export the database now and send the files (also runs weekly). `backup status` shows the last run.\nUsage: backup [status]",
    "[action]",
-   0
-  ],
-  [
-   "balance",
-   [
-    "bal",
-    "coins"
-   ],
-   "Check your coin balance.\nUsage: balance",
-   "",
    0
   ],
   [
@@ -78,52 +46,11 @@
    0
   ],
   [
-   "cancelmatch",
-   [
-    "cancel",
-    "endlobby"
-   ],
-   "Cancel the club-match lobby (host/admin).\nUsage: cancelmatch  (alias: cv cancel)",
-   "",
-   0
-  ],
-  [
-   "chelp",
-   [
-    "career",
-    "careerhelp",
-    "cguide",
-    "howto"
-   ],
-   "Everything Career Mode can do, grouped.\nUsage: chelp [section]",
-   "[section]",
-   0
-  ],
-  [
    "cleanduplicates",
    [
     "cd"
    ],
    "[ADMIN] Remove duplicate players from DB.\nUsage: cleanduplicates",
-   "",
-   0
-  ],
-  [
-   "clubs",
-   [
-    "clublist"
-   ],
-   "Clubs willing to sign you.\nUsage: clubs",
-   "",
-   0
-  ],
-  [
-   "clubseason",
-   [
-    "contract",
-    "myclub"
-   ],
-   "Your club season and contract.\nUsage: clubseason",
    "",
    0
   ],
@@ -151,44 +78,6 @@
    ],
    "Show the total number of matches played per format.\nUsage: counts",
    "",
-   0
-  ],
-  [
-   "create_match",
-   [
-    "cm",
-    "cmatch",
-    "creatematch",
-    "hostmatch"
-   ],
-   "Create a club-match lobby (PvP).\nUsage: create_match [overs]  (alias: cv cm)",
-   "[overs=5]",
-   0
-  ],
-  [
-   "daily",
-   [
-    "d"
-   ],
-   "Claim your daily coins (24h).\nUsage: daily  (alias: cv d)",
-   "",
-   0
-  ],
-  [
-   "debut",
-   [],
-   "Play your Academy Trial to unlock your card.\nUsage: debut",
-   "",
-   0
-  ],
-  [
-   "delete_career",
-   [
-    "delcareer",
-    "resetcareer"
-   ],
-   "[DEV] Wipe a user's career.\nUsage: delete_career [@user]",
-   "[member]",
    0
   ],
   [
@@ -285,26 +174,6 @@
    0
   ],
   [
-   "fielding",
-   [
-    "catching"
-   ],
-   "Turn catching/run-outs on or off for the match in this channel.\nUsage: fielding on|off",
-   "[state]",
-   0
-  ],
-  [
-   "fitness",
-   [
-    "condition",
-    "fit",
-    "form"
-   ],
-   "Your form, fitness and any injury.\nUsage: fitness [@user]",
-   "[member]",
-   0
-  ],
-  [
    "force_load",
    [
     "fl"
@@ -343,30 +212,10 @@
    0
   ],
   [
-   "grant_premium",
-   [
-    "givepremium",
-    "setpremium"
-   ],
-   "[ADMIN] Grant career premium (weekly/monthly access).\nUsage: grant_premium @user [days=30]  (days=0 revokes)",
-   "[member] [days=30]",
-   0
-  ],
-  [
    "help",
    [],
    "Shows this message",
    "[command]",
-   0
-  ],
-  [
-   "history",
-   [
-    "log",
-    "matches"
-   ],
-   "Your recent matches.\nUsage: history [count=10]",
-   "[count=10]",
    0
   ],
   [
@@ -390,50 +239,6 @@
    0
   ],
   [
-   "joinmatch",
-   [
-    "j",
-    "jm",
-    "join",
-    "joinclub"
-   ],
-   "Join the club-match lobby in this channel.\nUsage: joinmatch  (alias: cv j)",
-   "",
-   0
-  ],
-  [
-   "ladder",
-   [
-    "levels",
-    "pathway"
-   ],
-   "The selection pathway and where you are on it.\nUsage: ladder",
-   "",
-   0
-  ],
-  [
-   "leaderboard",
-   [
-    "lb",
-    "rankings",
-    "top"
-   ],
-   "Career rankings — OVR / coins / club wins.\nUsage: leaderboard",
-   "",
-   0
-  ],
-  [
-   "leavematch",
-   [
-    "leave",
-    "leaveclub",
-    "lm"
-   ],
-   "Leave the club-match lobby.\nUsage: leavematch  (alias: cv lm)",
-   "",
-   0
-  ],
-  [
    "list_subs",
    [
     "all_subs",
@@ -450,17 +255,6 @@
     "lms"
    ],
    "List every match/setup in progress with a link to its channel. Admins see all servers; everyone else sees this server only.\nUsage: livematches",
-   "",
-   0
-  ],
-  [
-   "lobby",
-   [
-    "l",
-    "mlobby",
-    "viewmatch"
-   ],
-   "Show the current club-match lobby.\nUsage: lobby  (alias: cv l)",
    "",
    0
   ],
@@ -483,39 +277,12 @@
    0
   ],
   [
-   "monthly",
-   [],
-   "[Premium/Booster] Monthly coins + title.\nUsage: monthly",
-   "",
-   0
-  ],
-  [
-   "offers",
-   [
-    "contracts"
-   ],
-   "Club contract offers.\nUsage: offers",
-   "",
-   0
-  ],
-  [
    "over",
    [
     "oc",
     "overcard"
    ],
    "During a Verbose or Ball-by-Ball sim: finish the over being bowled, show its over card, then STOP before the next over and re-open the Over Hub with every option (interactive over, sim 1 over, verbose, ball-by-ball, impact sub).\nUsage: over",
-   "",
-   0
-  ],
-  [
-   "play",
-   [
-    "fixture",
-    "nextmatch",
-    "playmatch"
-   ],
-   "Play your next season fixture (solo, vs an AI club).\nUsage: play",
    "",
    0
   ],
@@ -548,26 +315,6 @@
    0
   ],
   [
-   "profile",
-   [
-    "card",
-    "me"
-   ],
-   "View a player card.\nUsage: profile [@user]",
-   "[member]",
-   0
-  ],
-  [
-   "quests",
-   [
-    "dq",
-    "quest"
-   ],
-   "View & claim your 3 daily quests.\nUsage: quests",
-   "",
-   0
-  ],
-  [
    "remove_sub",
    [
     "del_sub",
@@ -575,22 +322,6 @@
    ],
    "[OWNER] Remove subscription(s) by index from `list_subs`.\nUsage: remove_sub <index> [index …]\nAll indexes are read from the SAME `cv subs` list — e.g. `cv rsub 1 3 5` removes rows 1, 3 and 5 as shown.",
    "[indexes...]",
-   0
-  ],
-  [
-   "rename",
-   [
-    "setname"
-   ],
-   "Rename your career player.\nUsage: rename <new name>  (costs coins)",
-   "[new_name]",
-   0
-  ],
-  [
-   "rest",
-   [],
-   "Take a day off to recover fitness.\nUsage: rest",
-   "",
    0
   ],
   [
@@ -615,13 +346,6 @@
    0
   ],
   [
-   "retire",
-   [],
-   "End your career and get your legacy card.\nUsage: retire confirm",
-   "[confirm]",
-   0
-  ],
-  [
    "saveteam",
    [
     "customteam",
@@ -629,25 +353,6 @@
    ],
    "[Admin] Save a custom XI preset globally (loadable by name at the XI step in any server).\nUsage: saveteam \"<name>\"  then paste 11 player names (optionally up to 5 more as impact players)",
    "[name]",
-   0
-  ],
-  [
-   "scenario",
-   [
-    "practice",
-    "scn"
-   ],
-   "Play a solo scenario for coins + quest progress.\nUsage: scenario",
-   "",
-   0
-  ],
-  [
-   "schedule",
-   [
-    "fixtures"
-   ],
-   "Your season's fixture list.\nUsage: schedule",
-   "",
    0
   ],
   [
@@ -660,23 +365,13 @@
    0
   ],
   [
-   "season",
-   [
-    "mycareer",
-    "seasonstats"
-   ],
-   "Your season: club, contract, form and season stats.\nUsage: season",
-   "",
-   0
-  ],
-  [
    "set_log_channel",
    [
     "slc"
    ],
    "[ADMIN] Set this channel as the match log channel for this server. Run again to disable.\nUsage: set_log_channel",
    "",
-   0
+   1
   ],
   [
    "set_server_tier",
@@ -695,14 +390,14 @@
    ],
    "[ADMIN] Set this channel as the public player-update feed (buffs / nerfs / new players). Run again to disable.\nUsage: set_update_channel",
    "",
-   0
+   1
   ],
   [
    "set_user_tier",
    [
     "sut"
    ],
-   "[OWNER] Assign subscription tier to a user (optional auto-expiry).\nUsage: set_user_tier @user <tier> [days]\nTiers: Basic, Standard, Single, Server Pro, Career Beta, None\n`days` optional — e.g. `sut @user Standard 30` auto-removes after 30 days.",
+   "[OWNER] Assign subscription tier to a user (optional auto-expiry).\nUsage: set_user_tier @user <tier> [days]\nTiers: Basic, Standard, Single, Server Pro, None\n`days` optional — e.g. `sut @user Standard 30` auto-removes after 30 days.",
    "<user> <tier>",
    0
   ],
@@ -713,13 +408,6 @@
    ],
    "[ADMIN] Set the match counter for a format.\nUsage: setcount <t20|odi|test> <number>",
    "[fmt] [count]",
-   0
-  ],
-  [
-   "sign",
-   [],
-   "Sign a club contract.\nUsage: sign <club_id>",
-   "[club_id]",
    0
   ],
   [
@@ -752,45 +440,6 @@
    0
   ],
   [
-   "start_career",
-   [
-    "startcareer"
-   ],
-   "Create your career all-rounder.\nUsage: start_career",
-   "",
-   0
-  ],
-  [
-   "startmatch",
-   [
-    "beginmatch",
-    "sm"
-   ],
-   "Start the club match — locks the teams (host).\nUsage: startmatch  (alias: cv sm)",
-   "",
-   0
-  ],
-  [
-   "stats",
-   [
-    "careerstats",
-    "cstats"
-   ],
-   "View lifetime career statistics.\nUsage: stats [@user]",
-   "[member]",
-   0
-  ],
-  [
-   "swap",
-   [
-    "sw",
-    "swapplayer"
-   ],
-   "Swap two players by their lobby number (host).\nUsage: swap <num1> <num2>  (alias: cv sw)",
-   "[a] [b]",
-   0
-  ],
-  [
    "sync",
    [
     "force_sync_commands",
@@ -818,15 +467,6 @@
    ],
    "[OWNER] Push the global stats to MongoDB now (they also save there automatically after every match).\n`syncstats` — write memory → MongoDB\n`syncstats pull` — reload memory ← MongoDB (discards unsaved memory state)\n`syncstats status` — what MongoDB is holding right now\nUsage: syncstats [pull|status]",
    "[mode=push]",
-   0
-  ],
-  [
-   "synctier",
-   [
-    "tierrole"
-   ],
-   "Re-apply your tier role in this server.\nUsage: synctier",
-   "",
    0
   ],
   [
@@ -866,7 +506,7 @@
    ],
    "[ADMIN] Lock or unlock matches in this channel.\nUsage: toggle_channel_lock",
    "",
-   0
+   1
   ],
   [
    "toggle_ratings_channel",
@@ -1715,28 +1355,11 @@
    0
   ],
   [
-   "upgrade",
-   [
-    "train",
-    "ug"
-   ],
-   "Spend coins to raise an attribute.\nUsage: upgrade <attribute> [amount]  (cv upgrade with no args lists them)",
-   "[attribute] [amount=1]",
-   0
-  ],
-  [
    "verbose",
    [
     "vb"
    ],
    "During a Ball-by-Ball broadcast: finish the current over ball-by-ball, then sim the REST of the match in verbose (one scoreboard card per over). Works in tournament matches too — stats and the result are recorded as normal.\nUsage: verbose",
-   "",
-   0
-  ],
-  [
-   "weekly",
-   [],
-   "[Premium/Booster] Weekly coins + 5% boost.\nUsage: weekly",
    "",
    0
   ]
@@ -1748,19 +1371,6 @@
    "Owner tools",
    [
     "group"
-   ]
-  ],
-  [
-   "1",
-   "owner allratings",
-   "[OWNER] Every career and its current ratings.",
-   [
-    [
-     "min_ovr",
-     "integer",
-     false,
-     []
-    ]
    ]
   ],
   [
@@ -1828,19 +1438,6 @@
   ],
   [
    "1",
-   "owner delete_career",
-   "[DEV] Wipe a user's career.",
-   [
-    [
-     "member",
-     "user",
-     false,
-     []
-    ]
-   ]
-  ],
-  [
-   "1",
    "owner deleteplayer",
    "[ADMIN] Delete a player from DB.",
    [
@@ -1881,25 +1478,6 @@
    "owner force_sync",
    "[OWNER] Manually force backup memory cache to Cloud DB.",
    []
-  ],
-  [
-   "1",
-   "owner grant_premium",
-   "[ADMIN] Grant career premium (weekly/monthly access).",
-   [
-    [
-     "member",
-     "user",
-     false,
-     []
-    ],
-    [
-     "days",
-     "integer",
-     false,
-     []
-    ]
-   ]
   ],
   [
    "1",
@@ -1987,350 +1565,6 @@
    "addplayer",
    "[ADMIN] Add a new player to the Cloud DB.",
    []
-  ],
-  [
-   "global",
-   "career",
-   "Your CricVerse career",
-   [
-    "group"
-   ]
-  ],
-  [
-   "global",
-   "career balance",
-   "Check your coin balance.",
-   []
-  ],
-  [
-   "global",
-   "career club",
-   "Clubs, offers and contracts",
-   [
-    "group"
-   ]
-  ],
-  [
-   "global",
-   "career club list",
-   "Clubs willing to sign you.",
-   []
-  ],
-  [
-   "global",
-   "career club offers",
-   "Club contract offers.",
-   []
-  ],
-  [
-   "global",
-   "career club season",
-   "Your club season and contract.",
-   []
-  ],
-  [
-   "global",
-   "career club sign",
-   "Sign a club contract.",
-   [
-    [
-     "club_id",
-     "string",
-     false,
-     []
-    ]
-   ]
-  ],
-  [
-   "global",
-   "career coins",
-   "Daily, weekly and monthly coin rewards",
-   [
-    "group"
-   ]
-  ],
-  [
-   "global",
-   "career coins daily",
-   "Claim your daily coins (24h).",
-   []
-  ],
-  [
-   "global",
-   "career coins monthly",
-   "[Premium/Booster] Monthly coins + title.",
-   []
-  ],
-  [
-   "global",
-   "career coins weekly",
-   "[Premium/Booster] Weekly coins + 5% boost.",
-   []
-  ],
-  [
-   "global",
-   "career debut",
-   "Play your Academy Trial to unlock your card.",
-   []
-  ],
-  [
-   "global",
-   "career fielding",
-   "Turn catching/run-outs on or off for the match in this channel.",
-   [
-    [
-     "state",
-     "string",
-     false,
-     []
-    ]
-   ]
-  ],
-  [
-   "global",
-   "career fitness",
-   "Your form, fitness and any injury.",
-   [
-    [
-     "member",
-     "user",
-     false,
-     []
-    ]
-   ]
-  ],
-  [
-   "global",
-   "career help",
-   "Everything Career Mode can do, grouped.",
-   [
-    [
-     "section",
-     "string",
-     false,
-     []
-    ]
-   ]
-  ],
-  [
-   "global",
-   "career history",
-   "Your recent matches.",
-   [
-    [
-     "count",
-     "integer",
-     false,
-     []
-    ]
-   ]
-  ],
-  [
-   "global",
-   "career ladder",
-   "The selection pathway and where you are on it.",
-   []
-  ],
-  [
-   "global",
-   "career leaderboard",
-   "Career rankings — OVR / coins / club wins.",
-   []
-  ],
-  [
-   "global",
-   "career lobby",
-   "Club match lobbies",
-   [
-    "group"
-   ]
-  ],
-  [
-   "global",
-   "career lobby addbot",
-   "Add an AI bot (avg of joined players) to the lobby (host).",
-   []
-  ],
-  [
-   "global",
-   "career lobby cancel",
-   "Cancel the club-match lobby (host/admin).",
-   []
-  ],
-  [
-   "global",
-   "career lobby create",
-   "Create a club-match lobby (PvP).",
-   [
-    [
-     "overs",
-     "integer",
-     false,
-     []
-    ]
-   ]
-  ],
-  [
-   "global",
-   "career lobby join",
-   "Join the club-match lobby in this channel.",
-   []
-  ],
-  [
-   "global",
-   "career lobby leave",
-   "Leave the club-match lobby.",
-   []
-  ],
-  [
-   "global",
-   "career lobby show",
-   "Show the current club-match lobby.",
-   []
-  ],
-  [
-   "global",
-   "career lobby start",
-   "Start the club match — locks the teams (host).",
-   []
-  ],
-  [
-   "global",
-   "career lobby swap",
-   "Swap two players by their lobby number (host).",
-   [
-    [
-     "a",
-     "integer",
-     false,
-     []
-    ],
-    [
-     "b",
-     "integer",
-     false,
-     []
-    ]
-   ]
-  ],
-  [
-   "global",
-   "career play",
-   "Play your next season fixture (solo, vs an AI club).",
-   []
-  ],
-  [
-   "global",
-   "career profile",
-   "View a player card.",
-   [
-    [
-     "member",
-     "user",
-     false,
-     []
-    ]
-   ]
-  ],
-  [
-   "global",
-   "career quests",
-   "View & claim your 3 daily quests.",
-   []
-  ],
-  [
-   "global",
-   "career rename",
-   "Rename your career player.",
-   [
-    [
-     "new_name",
-     "string",
-     false,
-     []
-    ]
-   ]
-  ],
-  [
-   "global",
-   "career rest",
-   "Take a day off to recover fitness.",
-   []
-  ],
-  [
-   "global",
-   "career retire",
-   "End your career and get your legacy card.",
-   [
-    [
-     "confirm",
-     "string",
-     false,
-     []
-    ]
-   ]
-  ],
-  [
-   "global",
-   "career scenario",
-   "Play a solo scenario for coins + quest progress.",
-   []
-  ],
-  [
-   "global",
-   "career schedule",
-   "Your season's fixture list.",
-   []
-  ],
-  [
-   "global",
-   "career season",
-   "Your season: club, contract, form and season stats.",
-   []
-  ],
-  [
-   "global",
-   "career start",
-   "Create your career all-rounder.",
-   []
-  ],
-  [
-   "global",
-   "career stats",
-   "View lifetime career statistics.",
-   [
-    [
-     "member",
-     "user",
-     false,
-     []
-    ]
-   ]
-  ],
-  [
-   "global",
-   "career synctier",
-   "Re-apply your tier role in this server.",
-   []
-  ],
-  [
-   "global",
-   "career upgrade",
-   "Spend coins to raise an attribute.",
-   [
-    [
-     "attribute",
-     "string",
-     false,
-     []
-    ],
-    [
-     "amount",
-     "integer",
-     false,
-     []
-    ]
-   ]
   ],
   [
    "global",
@@ -2524,7 +1758,6 @@
       "Standard",
       "Single",
       "Server Pro",
-      "Career Beta",
       "None"
      ]
     ],
@@ -3158,16 +2391,9 @@
   "BatterStats",
   "BattingView",
   "BowlerStats",
-  "CAREER_GUI_ENABLED",
-  "CAREER_MODE_ENABLED",
-  "CAREER_PUBLIC",
-  "CM",
   "CONTROL_DENIED",
   "CSVSyncConfirmView",
   "CaptainSelectView",
-  "ClubMatch",
-  "ClubNameModal",
-  "ClubNameView",
   "ConditionsView",
   "CricketBot",
   "CricketMatch",
@@ -3179,7 +2405,6 @@
   "DRSView",
   "DraftModeView",
   "EVENT_THEMES",
-  "FieldingView",
   "FormatSelectView",
   "GS_BOARDS",
   "GlobalBoardView",
@@ -3193,7 +2418,6 @@
   "ImpactPlayerView",
   "InningsState",
   "LOG_CHANNEL_ID",
-  "LeaderboardView",
   "MATCH_IDLE_TIMEOUT",
   "MATCH_MAX_LIFETIME",
   "MATCH_ORDER_LABELS",
@@ -3208,7 +2432,6 @@
   "PreTossCallView",
   "PreTossDecisionView",
   "RATING_CONFIG",
-  "ScenarioConfirmView",
   "SpinBowlingView",
   "SquadConfirmView",
   "SuperOverOpenersView",
@@ -3240,8 +2463,6 @@
   "_ARCH_OPTIONS",
   "_AutoImpactEditView",
   "_CAPTAIN_MARK_RE",
-  "_CAREER_OK",
-  "_CAREER_SOON",
   "_CCODI_BAT_COLS",
   "_CCODI_BAT_ROW_H",
   "_CCODI_BOWL_COLS",
@@ -3257,17 +2478,13 @@
   "_COND_WEATHER_EMOJI",
   "_CSV_HEADER_ALIASES",
   "_CSV_ROLE_ALIASES",
-  "_DEBUT_OVERS",
-  "_DEBUT_TARGET",
   "_DUMMY_RUN",
   "_DUMMY_TEAM_NAMES",
   "_EMOJI_IMG_CACHE",
   "_EQUAL_TEMPLATE",
-  "_FieldButton",
   "_GS_FMT_EMOJI",
   "_GS_FMT_LABELS",
   "_HOMES",
-  "_LB_CATS",
   "_LOGO_BYTES",
   "_NAMES",
   "_NOBOWL_MARK_RE",
@@ -3277,10 +2494,6 @@
   "_RIVAL_NAMES",
   "_ROLE_DISPLAY",
   "_ROLE_OPTIONS",
-  "_SCENARIO_DEFS",
-  "_SEASON_FIRST",
-  "_SEASON_LAST",
-  "_ScenarioDiffSelect",
   "_TBECS_HUE_HI",
   "_TBECS_HUE_LO",
   "_TBECS_SC",
@@ -3298,32 +2511,22 @@
   "_TEST_SESSION_NAMES_PINK",
   "_TEST_WK_SLOT",
   "_THEME_LOGO_CACHE",
-  "_TIER_ROLE_COLORS",
-  "_TIER_ROLE_PREFIX",
   "_TestDifficultyView",
   "_TestFormatView",
   "__getattr__",
-  "_academy_player",
   "_acl_font",
   "_acl_get",
   "_acl_try_advance",
   "_active_channel_ids",
-  "_apply_club_names",
   "_apply_order_pins",
-  "_attr_bar",
   "_auto_loop_guard",
-  "_award_dropped_runs",
   "_batting_order",
   "_begin_test_match",
   "_best_xi",
-  "_bowler_is_bot",
   "_bowling_options",
   "_build_ccodi_round_pages",
-  "_build_club_team",
-  "_build_debut_teams",
   "_build_equal_xi",
   "_build_flat_pages",
-  "_build_lb_embed",
   "_build_playerlist_csv_txt",
   "_build_playerlist_ratings_txt",
   "_build_playerlist_txt",
@@ -3332,16 +2535,9 @@
   "_build_tournament_sim_match",
   "_can_bowl",
   "_can_see_ratings",
-  "_can_use_career",
   "_captain_skill_field",
-  "_career_attrs",
-  "_career_result_line",
-  "_career_summary_image",
-  "_career_turn",
   "_ccodi_font",
   "_ccodi_recolor_panel",
-  "_challenge_attack",
-  "_challenge_batting",
   "_channel_busy_msg",
   "_channel_has_activity",
   "_channel_link",
@@ -3349,8 +2545,6 @@
   "_channel_player_ids",
   "_channel_setup_state",
   "_clamp_rt",
-  "_club_begin_toss",
-  "_club_match_payout",
   "_cond_bowling_line",
   "_conditions_combo_embed",
   "_conditions_embed",
@@ -3362,12 +2556,10 @@
   "_dismissed_batter",
   "_download_emoji_img",
   "_dummy_embed",
-  "_end_career_broadcast",
   "_fetch_emoji_img",
   "_finalize_captain",
   "_force_end_channel",
   "_format_match_no_label",
-  "_get_live_lobby",
   "_gs_board_rows",
   "_has_wk",
   "_help_admin_embed",
@@ -3387,13 +2579,9 @@
   "_innings_is_over",
   "_insert_next_batter",
   "_is_bot_uid",
-  "_is_career_match",
-  "_is_career_staff",
-  "_is_premium",
   "_is_pure_bowler",
   "_is_server_pro",
   "_live_team",
-  "_lobby_embed",
   "_log_env",
   "_loop_current_innings_bbb",
   "_loop_current_innings_simulation",
@@ -3401,7 +2589,6 @@
   "_match_max_wickets",
   "_match_round_label",
   "_may_control_channel",
-  "_maybe_fielding_chance",
   "_maybe_send_tbecs_ads",
   "_mem",
   "_normalize_csv_role",
@@ -3417,18 +2604,12 @@
   "_record_draft_result",
   "_render_test_innings_embed",
   "_render_test_session_embed",
-  "_resolve_fielding",
   "_role_short",
-  "_run_career_review",
   "_run_full_match_sync",
   "_run_full_test_sync",
   "_saved_team_lineup",
   "_saved_teams_hint",
   "_scaled_xi_from_template",
-  "_scenario_player_team",
-  "_season_ai_player",
-  "_season_squad",
-  "_send_career_commentary",
   "_send_scoreboard",
   "_send_wicket_summary",
   "_set_match_count",
@@ -3442,11 +2623,9 @@
   "_stats_shutdown_backup",
   "_step_over_handoff",
   "_step_over_stop_here",
-  "_striker_is_bot",
   "_strip_captain_mark",
   "_strip_nobowl_mark",
   "_style_shift",
-  "_sync_tier_role",
   "_sys",
   "_tbecs_chamf",
   "_tbecs_tint_panel",
@@ -3479,7 +2658,6 @@
   "_theme_logo_bytes",
   "_ti_scorecard",
   "_ti_summary",
-  "_tier_embed_color",
   "_tm_is_test",
   "_tm_next_mid",
   "_touch_channel",
@@ -3536,14 +2714,6 @@
   "canonical_stadium",
   "canonical_weather",
   "captain_note",
-  "career_clubs",
-  "career_condition",
-  "career_drs",
-  "career_fielding",
-  "career_live",
-  "career_match",
-  "career_season",
-  "career_ui",
   "channel_activity",
   "channel_started",
   "check_potential_quota",
@@ -3626,9 +2796,7 @@
   "global_stats_backup",
   "gstats",
   "handle_captain_step",
-  "handle_debut_end",
   "handle_innings_end",
-  "handle_scenario_end",
   "hashlib",
   "help_cmd",
   "impact_player_cmd",
@@ -3644,7 +2812,6 @@
   "list_all_subs",
   "list_custom_teams",
   "list_expiring_subs",
-  "load_careers",
   "load_data_from_bin",
   "load_tournament_data_from_bin",
   "log_db_update",
@@ -3669,7 +2836,6 @@
   "proceed_to_conditions",
   "prompt_batter_shot",
   "prompt_bowler_then_hub",
-  "prompt_club_openers",
   "prompt_new_over_bowler",
   "prompt_next_batter",
   "prompt_over_pacing_hub",
@@ -3719,12 +2885,7 @@
   "simulatematch_cmd",
   "srating_slash",
   "stadiums_enabled",
-  "start_club_match",
-  "start_debut_match",
   "start_match",
-  "start_scenario_match",
-  "start_season_match",
-  "start_story_match",
   "swap_impact_player",
   "tasks",
   "theme_logo_file",

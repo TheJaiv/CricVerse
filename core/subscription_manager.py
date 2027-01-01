@@ -2,6 +2,7 @@ import os
 import re
 import copy
 import datetime
+import threading
 import certifi
 from urllib.parse import quote_plus, unquote_plus
 from pymongo import MongoClient
@@ -93,115 +94,236 @@ DB_CACHE = {
 _TBECS_HEAVY_FIELDS = ("scorecard_players", "stats_delta")
 _tbecs_persisted = set()   # (server_id, match_id) whose heavy match-doc is already in Mongo
 
+# Unsaved-change tracking. Every save request raises `_requested`; a successful save
+# raises `_saved` to the count it covered. A reload from Mongo may only replace the cache
+# when the two are equal and nothing was requested while it was reading, otherwise it
+# would erase results that had not reached the database yet.
+_requested = {"main": 0, "tournaments": 0}
+_saved = {"main": 0, "tournaments": 0}
+_loaded = {"main": False, "tournaments": False}        # a read of the database has worked
+_load_failed = {"main": False, "tournaments": False}   # the last read failed
+_tournament_save_lock = threading.RLock()
+_tbecs_forgets = {}        # (server_id, match_id) -> number of the save that must drop the doc
+
+
 def tbecs_forget_match(server_id, match_id):
     """Drop a match's sharded scorecard doc so a cancelled/replayed match re-persists
-    fresh next save. Called from revert_tournament_match. Safe if no doc exists."""
-    key = (str(server_id), match_id)
-    _tbecs_persisted.discard(key)
-    if not MONGO_URI:
+    fresh next save. Called from revert_tournament_match, on the event loop: it only
+    makes a note. The next tournament save (requested right after) does the work, in
+    order with the other tournament writes."""
+    _tbecs_forgets[(str(server_id), match_id)] = _requested["tournaments"] + 1
+
+
+def _read_main():
+    """The main document from Mongo as cache fields, or None when there is none."""
+    doc = _get_db()["main"].find_one({"_id": "cricket_bot_data"})
+    if not doc:
+        return None
+    raw_mc = doc.get("match_counts", {})
+    out = {k: doc.get(k, type(v)()) for k, v in DB_CACHE.items() if k not in ("tournaments", "match_counts")}
+    out["match_counts"] = {k: int(raw_mc.get(k, 0)) for k in ("t20", "odi", "test")}
+    return out
+
+
+def _swap_main(data):
+    if data is None:
+        print("No main data document found in MongoDB. Keeping the current cache.")
         return
+    DB_CACHE.update(data)
+    _migrate_custom_teams()  # flatten any legacy per-server teams into one global pool
+    print(f"Loaded {len(DB_CACHE['players'])} players & subscriptions from MongoDB!")
+
+
+def _read_tournaments():
+    """(tournaments, keys of the TBECS match docs) from Mongo, or None when there are none."""
+    # The Conquest (rating) league and TBECS each live in their OWN document so
+    # they never compete with normal tournaments for Mongo's 16MB per-doc cap
+    # (the open ladder can accumulate many matches). The in-memory cache stays
+    # one unified list - nothing downstream knows about the split.
+    coll = _get_db()["tournaments"]
+    doc = coll.find_one({"_id": "tournament_data"})
+    tours = list(doc.get("tournaments", [])) if doc else []
+    rating_doc = coll.find_one({"_id": "rating_tournament_data"})
+    rating_tours = list(rating_doc.get("tournaments", [])) if rating_doc else []
+    # TBECS lives in its own skeleton doc; its heavy per-match scorecards are sharded
+    # into separate tbecsmatch_* docs - reattach them so the in-memory tournament is
+    # complete and indistinguishable from any other tournament downstream.
+    tbecs_doc = coll.find_one({"_id": "tbecs_tournament_data"})
+    tbecs_tours = list(tbecs_doc.get("tournaments", [])) if tbecs_doc else []
+    persisted = set()
+    for t in tbecs_tours:
+        sid = str(t.get("server_id"))
+        heavy_by_mid = {}
+        for md in coll.find({"server_id": sid}):
+            mid = md.get("match_id")
+            heavy_by_mid[mid] = md.get("heavy", {})
+            persisted.add((sid, mid))
+        for m in t.get("schedule", []):
+            res = m.get("result")
+            if not res:
+                continue
+            h = heavy_by_mid.get(m.get("match_id"))
+            if h:
+                res.update(h)
+    if not (doc or rating_doc or tbecs_doc):
+        return None
+    # De-dupe on the boundary: a split-type tournament saved into the main doc by an
+    # older bot version must not load twice once it also exists in its own doc.
+    split_ids = {(str(t.get("server_id")), t.get("name")) for t in rating_tours + tbecs_tours}
+    if split_ids:
+        tours = [t for t in tours if (str(t.get("server_id")), t.get("name")) not in split_ids]
+    print(f"Read {len(tours)} tournament(s) + {len(rating_tours)} Conquest + {len(tbecs_tours)} TBECS from MongoDB!")
+    return tours + rating_tours + tbecs_tours, persisted
+
+
+def _swap_tournaments(data):
+    if data is None:
+        print("No tournament document found in MongoDB. Keeping the current cache.")
+        return
+    DB_CACHE["tournaments"], persisted = data
+    _tbecs_persisted.clear()
+    _tbecs_persisted.update(persisted)
+
+
+def _reload_steps(kind):
+    """(read, swap, writer) of one document group."""
+    return {"main": (_read_main, _swap_main, _MAIN_WRITER),
+            "tournaments": (_read_tournaments, _swap_tournaments, _TOURNAMENT_WRITER)}[kind]
+
+
+def _settle_saves(kind, timeout=20.0):
+    """Blocking: write what is waiting. True when every requested change is in Mongo."""
+    writer = _reload_steps(kind)[2]
+    if not writer.flush(timeout):
+        return False
+    return _saved[kind] >= _requested[kind]
+
+
+def _read_for_reload(kind):
+    """Blocking half of a reload: (change count, data), or an error text."""
+    if not MONGO_URI:
+        return "MONGO_URI is missing"
+    # A cache that never held the database has nothing worth keeping.
+    if _loaded[kind] and not _settle_saves(kind):
+        return "changes in memory could not be saved yet"
+    count = _requested[kind]
     try:
-        _get_db()["tournaments"].delete_one({"_id": f"tbecsmatch_{server_id}_{match_id}"})
+        return count, _reload_steps(kind)[0]()
     except Exception as e:
-        print(f"TBECS match-doc delete failed ({server_id}/{match_id}): {e}")
+        _load_failed[kind] = not _loaded[kind]
+        return f"the database could not be read ({e})"
+
+
+def _finish_reload(kind, got):
+    """The other half: swap the cache. Run it on the event loop, where changes are made.
+    Returns an error text, or None when the cache now holds the database."""
+    if isinstance(got, str):
+        print(f"MongoDB reload skipped ({kind}): {got}")
+        return got
+    count, data = got
+    if _loaded[kind] and count != _requested[kind]:
+        print(f"MongoDB reload skipped ({kind}): something changed meanwhile")
+        return "something changed while the database was being read"
+    _reload_steps(kind)[1](data)
+    _saved[kind] = _requested[kind]
+    _loaded[kind], _load_failed[kind] = True, False
+    return None
+
+
+async def reload_from_db():
+    """Refresh the cache without losing unsaved changes. Returns a list of problems."""
+    import asyncio
+    problems = []
+    for kind in ("main", "tournaments"):
+        problem = None
+        if _loaded[kind] and _saved[kind] < _requested[kind]:       # an earlier save failed
+            (async_save_to_bin if kind == "main" else async_save_tournament_to_bin)()
+        for _ in range(3):      # a change during the read: write it, then read again
+            got = await asyncio.to_thread(_read_for_reload, kind)
+            problem = _finish_reload(kind, got)
+            if problem is None or isinstance(got, str):
+                break
+        if problem:
+            problems.append(f"{'players and settings' if kind == 'main' else 'tournaments'}: {problem}")
+    return problems
+
+
+async def save_all_now(kinds=("main", "tournaments")):
+    """Queue a save of everything and wait for it. {kind: True, False, or None without Mongo}."""
+    import asyncio
+    if not MONGO_URI:
+        return {k: None for k in kinds}
+    for kind in kinds:
+        (async_save_to_bin if kind == "main" else async_save_tournament_to_bin)()
+    return {k: await asyncio.to_thread(_settle_saves, k, 45.0) for k in kinds}
+
+
+def database_loaded():
+    """True once both document groups were read from Mongo (or there is no Mongo)."""
+    return not MONGO_URI or all(_loaded.values())
+
 
 def load_data_from_bin():
-    if not MONGO_URI:
-        print("MONGO_URI missing! Cache will be empty.")
-        return
-    try:
-        doc = _get_db()["main"].find_one({"_id": "cricket_bot_data"})
-        if doc:
-            DB_CACHE["players"]             = doc.get("players", [])
-            DB_CACHE["user_subs"]           = doc.get("user_subs", [])
-            DB_CACHE["server_subs"]         = doc.get("server_subs", [])
-            DB_CACHE["auth_admins"]         = doc.get("auth_admins", [])
-            DB_CACHE["restricted_channels"] = doc.get("restricted_channels", [])
-            DB_CACHE["ratings_channels"]    = doc.get("ratings_channels", [])
-            DB_CACHE["match_log_channels"]  = doc.get("match_log_channels", {})
-            DB_CACHE["player_update_channels"] = doc.get("player_update_channels", {})
-            DB_CACHE["server_overrides"]    = doc.get("server_overrides", {})
-            DB_CACHE["draft_stats"]         = doc.get("draft_stats", {})
-            DB_CACHE["custom_teams"]        = doc.get("custom_teams", {})
-            DB_CACHE["tbecs_ads"]            = doc.get("tbecs_ads", {})
-            _migrate_custom_teams()  # flatten any legacy per-server teams into one global pool
-            raw_mc = doc.get("match_counts", {})
-            DB_CACHE["match_counts"] = {
-                "t20":  int(raw_mc.get("t20",  0)),
-                "odi":  int(raw_mc.get("odi",  0)),
-                "test": int(raw_mc.get("test", 0)),
-            }
-            print(f"Loaded {len(DB_CACHE['players'])} players & subscriptions from MongoDB!")
-        else:
-            print("No main data document found in MongoDB. Starting with empty cache.")
-    except Exception as e:
-        print(f"MongoDB Load Error: {e}")
+    """Blocking load for start-up and scripts. Running code uses reload_from_db()."""
+    return _finish_reload("main", _read_for_reload("main"))
+
 
 def load_tournament_data_from_bin():
-    if not MONGO_URI:
-        print("MONGO_URI missing! Tournament data will be empty.")
-        return
-    try:
-        # The Conquest (rating) league and TBECS each live in their OWN document so
-        # they never compete with normal tournaments for Mongo's 16MB per-doc cap
-        # (the open ladder can accumulate many matches). The in-memory cache stays
-        # one unified list - nothing downstream knows about the split.
-        doc = _get_db()["tournaments"].find_one({"_id": "tournament_data"})
-        tours = list(doc.get("tournaments", [])) if doc else []
-        rating_doc = _get_db()["tournaments"].find_one({"_id": "rating_tournament_data"})
-        rating_tours = list(rating_doc.get("tournaments", [])) if rating_doc else []
-        # TBECS lives in its own skeleton doc; its heavy per-match scorecards are sharded
-        # into separate tbecsmatch_* docs - reattach them so the in-memory tournament is
-        # complete and indistinguishable from any other tournament downstream.
-        tbecs_doc = _get_db()["tournaments"].find_one({"_id": "tbecs_tournament_data"})
-        tbecs_tours = list(tbecs_doc.get("tournaments", [])) if tbecs_doc else []
-        _tbecs_persisted.clear()
-        for t in tbecs_tours:
-            sid = str(t.get("server_id"))
-            heavy_by_mid = {}
-            for md in _get_db()["tournaments"].find({"server_id": sid}):
-                mid = md.get("match_id")
-                heavy_by_mid[mid] = md.get("heavy", {})
-                _tbecs_persisted.add((sid, mid))
-            for m in t.get("schedule", []):
-                res = m.get("result")
-                if not res:
-                    continue
-                h = heavy_by_mid.get(m.get("match_id"))
-                if h:
-                    res.update(h)
-        # De-dupe on the boundary: a split-type tournament saved into the main doc by an
-        # older bot version must not load twice once it also exists in its own doc.
-        split_ids = {(str(t.get("server_id")), t.get("name")) for t in rating_tours + tbecs_tours}
-        if split_ids:
-            tours = [t for t in tours if (str(t.get("server_id")), t.get("name")) not in split_ids]
-        DB_CACHE["tournaments"] = tours + rating_tours + tbecs_tours
-        if doc or rating_doc or tbecs_doc:
-            print(f"Loaded {len(tours)} tournament(s) + {len(rating_tours)} Conquest + {len(tbecs_tours)} TBECS from MongoDB!")
-        else:
-            print("No tournament document found in MongoDB. Starting with empty cache.")
-    except Exception as e:
-        print(f"MongoDB Tournament Load Error: {e}")
+    return _finish_reload("tournaments", _read_for_reload("tournaments"))
+
+
+def _may_write(kind):
+    """False while the start-up read has failed: the cache is then empty, and saving it
+    would replace the whole database with nothing."""
+    if _load_failed[kind]:
+        print(f"MongoDB save refused ({kind}): the database was never read, so the cache is incomplete")
+        return False
+    return True
+
 
 def save_data_to_bin():
     if not MONGO_URI:
         return None
+    if not _may_write("main"):
+        return False
+    count = _requested["main"]
     try:
         payload = {k: v for k, v in DB_CACHE.items() if k != "tournaments"}
-        _get_db()["main"].replace_one(
-            {"_id": "cricket_bot_data"},
-            {"_id": "cricket_bot_data", **payload},
-            upsert=True
-        )
+        if payload.get("players"):
+            _get_db()["main"].replace_one(
+                {"_id": "cricket_bot_data"},
+                {"_id": "cricket_bot_data", **payload},
+                upsert=True
+            )
+        else:
+            # The bot started before the players were seeded. Leave that field alone, or
+            # this save would wipe a seed written since then.
+            payload.pop("players", None)
+            _get_db()["main"].update_one({"_id": "cricket_bot_data"}, {"$set": payload}, upsert=True)
+        _saved["main"] = max(_saved["main"], count)
         print("MongoDB Save OK (main)")
         return True
     except Exception as e:
         print(f"MongoDB Save Error: {e}")
         return False
 
-def save_tournament_data_to_bin(snapshot=None):
+def save_tournament_data_to_bin(snapshot=None, count=None):
+    """`count` is the number of the save request the snapshot belongs to; without it the
+    call covers everything asked for so far."""
     if not MONGO_URI:
         return None
+    if not _may_write("tournaments"):
+        return False
+    if count is None:
+        count = _requested["tournaments"] + (snapshot is None)
+    with _tournament_save_lock:
+        ok = _save_tournaments(snapshot, count)
+    if ok:
+        _saved["tournaments"] = max(_saved["tournaments"], min(count, _requested["tournaments"]))
+    return ok
+
+
+def _save_tournaments(snapshot, count):
     try:
         # Serialize a point-in-time snapshot (taken on the caller's thread) so the
         # background writer never encodes a dict the event loop is mutating mid-save.
@@ -213,6 +335,10 @@ def save_tournament_data_to_bin(snapshot=None):
         rating  = [t for t in data if t.get("tournament_type") == "rating"]
         tbecs    = [t for t in data if t.get("tournament_type") == "tbecs"]
         db = _get_db()
+        # Cancelled matches this snapshot already knows about: their old scorecard goes, or
+        # is overwritten below when the match has been replayed since.
+        forget = {k: n for k, n in _tbecs_forgets.items() if n <= count}
+        _tbecs_persisted.difference_update(forget)
 
         # TBECS: shard each completed match's heavy fields (full scorecard + stats_delta)
         # into its own doc, and write the skeleton without them. The skeleton is built
@@ -256,6 +382,12 @@ def save_tournament_data_to_bin(snapshot=None):
         db["tournaments"].replace_one(
             {"_id": "tbecs_tournament_data"},
             {"_id": "tbecs_tournament_data", "tournaments": tbecs}, upsert=True)
+        for sid, mid in forget:
+            if (sid, mid) not in _tbecs_persisted:      # not replayed
+                db["tournaments"].delete_one({"_id": f"tbecsmatch_{sid}_{mid}"})
+        for key, n in forget.items():
+            if _tbecs_forgets.get(key) == n:            # not cancelled again meanwhile
+                del _tbecs_forgets[key]
         print(f"MongoDB Save OK (tournaments: {len(regular)} regular / "
               f"{len(rating)} Conquest / {len(tbecs)} TBECS +{len(new_match_docs)} match docs)")
         return True
@@ -267,9 +399,17 @@ def save_tournament_data_to_bin(snapshot=None):
 # time and in order, so an older copy can no longer land after a newer one, and a burst
 # of requests while a save runs becomes one follow-up save of the newest data.
 _MAIN_WRITER = CoalescingWriter("main", lambda: save_data_to_bin())
-_TOURNAMENT_WRITER = CoalescingWriter("tournaments", lambda snap: save_tournament_data_to_bin(snap))
+_TOURNAMENT_WRITER = CoalescingWriter("tournaments", lambda job: _save_job(*job))
+
+def _save_job(count, snapshot):
+    ok = save_tournament_data_to_bin(snapshot, count)
+    if ok is not False:
+        _saved["tournaments"] = max(_saved["tournaments"], count)
+    return ok
+
 
 def async_save_to_bin():
+    _requested["main"] += 1
     _MAIN_WRITER.request()
 
 def async_save_tournament_to_bin():
@@ -277,7 +417,8 @@ def async_save_tournament_to_bin():
     # the copy to the background writer. Prevents "dict changed size during iteration"
     # when several tournament matches finish near-simultaneously.
     snapshot = copy.deepcopy(DB_CACHE.get("tournaments", []))
-    _TOURNAMENT_WRITER.request(snapshot)
+    _requested["tournaments"] += 1
+    _TOURNAMENT_WRITER.request((_requested["tournaments"], snapshot))
 
 def flush_saves(timeout=20.0):
     """Block until queued saves are written (shutdown). False if time ran out."""
@@ -678,17 +819,25 @@ def save_custom_team(name, player_names, impact_names=None, nobowl_names=None):
     }
     async_save_to_bin()
 
+def _team_key(name):
+    """The stored key for a typed team name. Older saves kept the quotes of
+    `cv saveteam "Reds"` in the key, so a name is found with or without them."""
+    teams = DB_CACHE.get("custom_teams", {})
+    key = (name or "").strip().lower()
+    bare = key.strip('"\u201c\u201d')
+    return next((k for k in (key, bare, f'"{bare}"') if k in teams), bare)
+
 def get_custom_team(name):
     """Return {'name', 'players':[names], 'impact':[names], 'nobowl':[names]} for a
     saved team (case-insensitive), or None. Teams saved before the 'L' fix have no
     'nobowl' key - treat it as empty."""
     if not name:
         return None
-    return DB_CACHE.get("custom_teams", {}).get(name.strip().lower())
+    return DB_CACHE.get("custom_teams", {}).get(_team_key(name))
 
 def delete_custom_team(name):
     teams = DB_CACHE.get("custom_teams", {})
-    key = (name or "").strip().lower()
+    key = _team_key(name)
     if key in teams:
         del teams[key]
         async_save_to_bin()

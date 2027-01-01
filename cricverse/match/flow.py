@@ -5,11 +5,10 @@ import asyncio
 from core.subscription_manager import get_match_log_channel
 from core import global_stats as gstats
 from core import conditions_stats as cstats
-from cricverse.access import CAREER_GUI_ENABLED, _CAREER_OK, career_live
 from cricverse.state import _increment_match_count, active_games, bot
 from cricverse.guards import _touch_channel
 from cricverse.models.match import (
-    BatterStats, CricketMatch, InningsState, _is_career_match, _match_max_wickets,
+    BatterStats, CricketMatch, InningsState, _match_max_wickets,
 )
 from cricverse.sim import _live_team, build_second_innings, execute_ball_math, get_smart_ai_bowler
 from cricverse.render.embeds import render_embed_scoreboard, render_full_scorecard_embed
@@ -150,7 +149,6 @@ async def _loop_current_innings_simulation(interaction, match: CricketMatch):
                     await channel.send("🚨 **CRITICAL ERROR:** Could not find a valid bowler.")
                     if channel.id in active_games:
                         del active_games[channel.id]
-                        _end_career_broadcast(channel.id)
                     return
                 innings.current_bowler = new_bowler
 
@@ -497,7 +495,7 @@ async def begin_super_over_innings(channel, match):
     innings = match.current_innings
     batting_uid = match.batting_first_id if getattr(match, "current_innings_num", 1) == 1 else match.bowling_first_id
     ai_bats = getattr(match, "is_ai_game", False) and batting_uid == getattr(match, "p2_id", None)
-    auto = getattr(match, "sim_only", False) or getattr(match, "is_club", False) or batting_uid is None or ai_bats
+    auto = getattr(match, "sim_only", False) or batting_uid is None or ai_bats
 
     if auto:
         _so_auto_openers(innings)
@@ -521,15 +519,8 @@ async def begin_super_over_innings(channel, match):
 
 
 async def trigger_super_over(channel, match: CricketMatch):
-    # type(match) keeps a ClubMatch Super Over a ClubMatch (per-player turn control).
-    so_match = type(match)(match.p1, match.p2, match.p1_id, match.p2_id, match.team1, match.team2, format_overs=1, pitch=match.pitch, weather=match.weather)
+    so_match = CricketMatch(match.p1, match.p2, match.p1_id, match.p2_id, match.team1, match.team2, format_overs=1, pitch=match.pitch, weather=match.weather)
     so_match.is_super_over = True
-    if getattr(match, "is_club", False):
-        so_match.is_club = True
-        so_match._caps = getattr(match, "_caps", {})
-        so_match._cap_a_id = getattr(match, "_cap_a_id", None)
-        so_match._cap_b_id = getattr(match, "_cap_b_id", None)
-        so_match._club_per_side = getattr(match, "_club_per_side", None)
     # Chain every super over back to the ORIGINAL match (not the previous super over),
     # so repeated super overs still finalize the main match and image the decisive result.
     so_match.original_match_object = getattr(match, "original_match_object", match)
@@ -574,12 +565,6 @@ async def handle_innings_end(interaction_context, match: CricketMatch):
     # The wicket that ended the innings still set this; clearing it here stops a
     # stale "send in the next batter" prompt leaking into the next innings.
     match.pending_next_batter = False
-    if getattr(match, "is_debut", False):   # Career debut: never start innings 2 - score the trial.
-        await handle_debut_end(interaction_context, match)
-        return
-    if getattr(match, "is_scenario", False):   # Solo scenario: single innings, then settle.
-        await handle_scenario_end(interaction_context, match)
-        return
     channel = interaction_context if isinstance(interaction_context, discord.TextChannel) else interaction_context.channel
 
     if match.current_innings_num == 1:
@@ -589,24 +574,12 @@ async def handle_innings_end(interaction_context, match: CricketMatch):
             return
         match._ending_innings1 = True
         try:
-            img_buf = None
-            if _is_career_match(match):
-                img_buf = await run_render(_career_summary_image, match)
-            if img_buf is None:
-                if getattr(match, "tournament_server_id", None):
-                    img_buf = await run_render(generate_tournament_score_image, match)
-                else:
-                    img_buf = await run_render(generate_final_score_image, match)
+            if getattr(match, "tournament_server_id", None):
+                img_buf = await run_render(generate_tournament_score_image, match)
+            else:
+                img_buf = await run_render(generate_final_score_image, match)
             file = discord.File(fp=img_buf, filename="innings1_score.png")
             embed_full = render_full_scorecard_embed(match, 1)
-
-            # Career matches also get the innings charts (runs per over + the top
-            # scorer's wagon wheel), both read off the recorded ball history.
-            if career_live is not None and CAREER_GUI_ENABLED and _is_career_match(match):
-                try:
-                    await career_live.post_innings_charts(channel, match.innings1)
-                except Exception as _chart_err:
-                    print(f"career innings charts failed: {_chart_err}")
 
             match.current_innings_num = 2
         finally:
@@ -669,186 +642,178 @@ async def handle_innings_end(interaction_context, match: CricketMatch):
         elif getattr(match, 'sim_only', False):
             await channel.send("*Simulating 2nd Innings... ⚙️*")
             await loop_entire_match_simulation(channel, match)
-        elif getattr(match, "is_club", False):
-            await prompt_club_openers(channel, match)
         else:
             await prompt_bowler_then_hub(channel, match)
 
     else:
-        inn1 = match.innings1
-        inn2 = match.innings2
-        target = getattr(match, "target", inn1.total_runs + 1)
-        is_tied = (inn2.total_runs == target - 1)
-        
-        if is_tied and not getattr(match, "tie_accepted", False) and not getattr(match, 'is_super_over', False):
-            # DLS may have reduced format_overs - judge the tie rule by the ORIGINAL format.
-            if getattr(match, "original_format_overs", match.format_overs) != 50:
-                # Show the completed (tied) scoreboard before the Super Over begins.
-                try:
-                    _tie_img = await run_render(generate_tournament_score_image, match) if getattr(match, "tournament_server_id", None) else await run_render(generate_final_score_image, match)
-                    await channel.send(
-                        "🤝 **SCORES LEVEL — THE MATCH IS TIED!** Final scoreboard before the Super Over:",
-                        file=discord.File(fp=_tie_img, filename="tied_scoreboard.png"),
-                    )
-                except Exception as _tie_err:
-                    print(f"Tied scoreboard render failed: {_tie_err}")
-                await trigger_super_over(channel, match)
-                return
+        # Same guard as the innings break: the scorecard waits in the render queue, and a
+        # second call must not record the result again. Released afterwards, so a tie
+        # decision or a retry after a failure can still finish the match.
+        if getattr(match, "_ending_match", False) or getattr(match, "_finalised", False):
+            return
+        match._ending_match = True
+        try:
+            await _finish_match(channel, match)
+        finally:
+            match._ending_match = False
 
-            else:
-                await channel.send("🏆 **The Match has TIED!** Do you want to play a Super Over?", view=ODISuperOverPrompt(match))
-                return
-        if is_tied and getattr(match, 'is_super_over', False):
-            _son = getattr(match, "super_over_number", 1)
-            await channel.send(f"🤯 **SUPER OVER #{_son} IS TIED TOO!** On to **Super Over #{_son + 1}**!")
+
+async def _finish_match(channel, match: CricketMatch):
+    """Second innings over: tie handling, result recording, scorecard and cleanup."""
+    inn1 = match.innings1
+    inn2 = match.innings2
+    target = getattr(match, "target", inn1.total_runs + 1)
+    is_tied = (inn2.total_runs == target - 1)
+    
+    if is_tied and not getattr(match, "tie_accepted", False) and not getattr(match, 'is_super_over', False):
+        # DLS may have reduced format_overs - judge the tie rule by the ORIGINAL format.
+        if getattr(match, "original_format_overs", match.format_overs) != 50:
+            # Show the completed (tied) scoreboard before the Super Over begins.
+            try:
+                _tie_img = await run_render(generate_tournament_score_image, match) if getattr(match, "tournament_server_id", None) else await run_render(generate_final_score_image, match)
+                await channel.send(
+                    "🤝 **SCORES LEVEL — THE MATCH IS TIED!** Final scoreboard before the Super Over:",
+                    file=discord.File(fp=_tie_img, filename="tied_scoreboard.png"),
+                )
+            except Exception as _tie_err:
+                print(f"Tied scoreboard render failed: {_tie_err}")
             await trigger_super_over(channel, match)
             return
 
-        match_to_finalize = match
-        is_so_finish = getattr(match, 'is_super_over', False) and hasattr(match, 'original_match_object')
-        if is_so_finish:
-            original_match = match.original_match_object
-            so_winner_name = match.innings2.batting_team['name'] if match.innings2.total_runs > match.innings1.total_runs else match.innings1.batting_team['name']
-            original_match.tiebreak_winner_name = so_winner_name
-            match_to_finalize = original_match
-
-        # Increment counter BEFORE generating image so the scorecard shows the correct match number.
-        # Skip super overs - they're continuations, not standalone matches.
-        if (not getattr(match_to_finalize, 'is_super_over', False)
-                and not getattr(match_to_finalize, 'is_player_test', False)):
-            _base = getattr(match_to_finalize, 'original_format_overs', match_to_finalize.format_overs)
-            _increment_match_count("odi" if _base == 50 else "t20")
-            # Off-thread: conditions_stats does a Mongo upsert per match and global
-            # stats may push to Mongo - neither belongs on the event loop at the exact
-            # moment a match ends and everyone is clicking buttons.
-            try:
-                await asyncio.to_thread(gstats.record_limited_overs_match, match_to_finalize)
-            except Exception as _gs_err:
-                print(f"Global stats record failed: {_gs_err}")
-            try:
-                await asyncio.to_thread(cstats.record_limited_overs_match, match_to_finalize)
-            except Exception as _cs_err:
-                print(f"Conditions stats record failed: {_cs_err}")
-
-        # At a Super Over's end, show the SUPER OVER's own summary (the main-match scoreboard was
-        # already shown when scores tied). A normal match shows itself. Result recording below
-        # always uses match_to_finalize (the main match) so stats/standings/bracket stay correct.
-        img_match = match if is_so_finish else match_to_finalize
-        try:
-            img_buf = None
-            if _is_career_match(img_match):
-                img_buf = await run_render(_career_summary_image, img_match, final=True)
-            if img_buf is None:
-                if getattr(img_match, "tournament_server_id", None):
-                    img_buf = await run_render(generate_tournament_score_image, img_match)
-                else:
-                    img_buf = await run_render(generate_final_score_image, img_match)
-            embed_full = render_full_scorecard_embed(img_match, 2)
-        except Exception as _img_err:
-            print(f"Summary image failed ({'super over' if is_so_finish else 'match'}): {_img_err}")
-            try:
-                img_buf = await run_render(generate_final_score_image, match_to_finalize)
-                embed_full = render_full_scorecard_embed(match_to_finalize, 2)
-            except Exception as _img_err2:
-                # Even the fallback render failed - keep going so the match is still cleaned up.
-                print(f"Fallback scorecard render also failed: {_img_err2}")
-                img_buf = None
-                embed_full = None
-
-        if is_so_finish:
-            _son = getattr(match, "super_over_number", 1)
-            header = f"🤯 **SUPER OVER #{_son} — {match_to_finalize.tiebreak_winner_name} win it!** Super Over summary:"
         else:
-            header = "🏆 **Match over! Here is the final detailed scorecard and broadcast graphic:**"
-        # A failed final post (e.g. a rate limit after a long verbose broadcast) must NOT abort
-        # finalisation - the match still has to be removed from active_games further down, or
-        # `cv livematches` / the channel stay stuck showing a finished match as live.
-        scorecard_msg = None
+            await channel.send("🏆 **The Match has TIED!** Do you want to play a Super Over?", view=ODISuperOverPrompt(match))
+            return
+    if is_tied and getattr(match, 'is_super_over', False):
+        _son = getattr(match, "super_over_number", 1)
+        await channel.send(f"🤯 **SUPER OVER #{_son} IS TIED TOO!** On to **Super Over #{_son + 1}**!")
+        await trigger_super_over(channel, match)
+        return
+
+    match_to_finalize = match
+    is_so_finish = getattr(match, 'is_super_over', False) and hasattr(match, 'original_match_object')
+    if is_so_finish:
+        original_match = match.original_match_object
+        so_winner_name = match.innings2.batting_team['name'] if match.innings2.total_runs > match.innings1.total_runs else match.innings1.batting_team['name']
+        original_match.tiebreak_winner_name = so_winner_name
+        match_to_finalize = original_match
+
+    # Increment counter BEFORE generating image so the scorecard shows the correct match number.
+    # Skip super overs - they're continuations, not standalone matches.
+    if (not getattr(match_to_finalize, 'is_super_over', False)
+            and not getattr(match_to_finalize, 'is_player_test', False)
+            and not getattr(match_to_finalize, '_result_recorded', False)):
+        match_to_finalize._result_recorded = True
+        _base = getattr(match_to_finalize, 'original_format_overs', match_to_finalize.format_overs)
+        _increment_match_count("odi" if _base == 50 else "t20")
+        # Off-thread: conditions_stats does a Mongo upsert per match and global
+        # stats may push to Mongo - neither belongs on the event loop at the exact
+        # moment a match ends and everyone is clicking buttons.
         try:
-            if img_buf is not None:
-                file = discord.File(fp=img_buf, filename="final_scoreboard.png")
-                scorecard_msg = await channel.send(header, embed=embed_full, file=file)
-            else:
-                scorecard_msg = await channel.send(header, embed=embed_full)
-        except Exception as _send_err:
-            print(f"Final scorecard post failed (finalising anyway): {_send_err}")
-
-        # Career: the second innings gets its charts here. They were only ever
-        # posted at the innings-1 break, so a chase never produced one.
-        if career_live is not None and CAREER_GUI_ENABLED and _is_career_match(match_to_finalize):
-            try:
-                _chart_inn = getattr(match_to_finalize, "innings2", None) or match_to_finalize.innings1
-                await career_live.post_innings_charts(channel, _chart_inn)
-            except Exception as _chart_err:
-                print(f"career innings-2 charts failed: {_chart_err}")
-
-        # TBECS second-innings (match end) ads - shown at every innings end per spec.
+            await asyncio.to_thread(gstats.record_limited_overs_match, match_to_finalize)
+        except Exception as _gs_err:
+            print(f"Global stats record failed: {_gs_err}")
         try:
-            await _maybe_send_tbecs_ads(channel, match_to_finalize)
-        except Exception as _ads_err:
-            print(f"TBECS end-of-match ads failed: {_ads_err}")
+            await asyncio.to_thread(cstats.record_limited_overs_match, match_to_finalize)
+        except Exception as _cs_err:
+            print(f"Conditions stats record failed: {_cs_err}")
 
-        # Send scorecard to match log channel if configured for this server.
-        # TBECS log channels are branded-only: if the TBECS card failed to render
-        # (generic fallback went to the match channel), skip the log post entirely.
-        _log_ok = (getattr(match_to_finalize, "tournament_type", None) != "tbecs"
-                   or getattr(img_match, "_tbecs_card_ok", False))
-        if channel.guild and _log_ok:
-            log_channel_id = get_match_log_channel(str(channel.guild.id))
-            if log_channel_id:
-                try:
-                    log_channel = bot.get_channel(int(log_channel_id))
-                    if log_channel:
-                        img_buf.seek(0)
-                        log_file = discord.File(fp=img_buf, filename="final_scoreboard.png")
-                        t1 = match_to_finalize.innings1.batting_team["name"]
-                        t2 = match_to_finalize.innings2.batting_team["name"]
-                        _cardlink = f"\n🔗 Scorecard: {scorecard_msg.jump_url}" if scorecard_msg else ""
-                        await log_channel.send(
-                            f"📋 **Match Log** · {t1} vs {t2} · <#{channel.id}>{_cardlink}",
-                            file=log_file
-                        )
-                except Exception as _log_err:
-                    print(f"Match log send failed: {_log_err}")
+    # At a Super Over's end, show the SUPER OVER's own summary (the main-match scoreboard was
+    # already shown when scores tied). A normal match shows itself. Result recording below
+    # always uses match_to_finalize (the main match) so stats/standings/bracket stay correct.
+    img_match = match if is_so_finish else match_to_finalize
+    try:
+        if getattr(img_match, "tournament_server_id", None):
+            img_buf = await run_render(generate_tournament_score_image, img_match)
+        else:
+            img_buf = await run_render(generate_final_score_image, img_match)
+        embed_full = render_full_scorecard_embed(img_match, 2)
+    except Exception as _img_err:
+        print(f"Summary image failed ({'super over' if is_so_finish else 'match'}): {_img_err}")
+        try:
+            img_buf = await run_render(generate_final_score_image, match_to_finalize)
+            embed_full = render_full_scorecard_embed(match_to_finalize, 2)
+        except Exception as _img_err2:
+            # Even the fallback render failed - keep going so the match is still cleaned up.
+            print(f"Fallback scorecard render also failed: {_img_err2}")
+            img_buf = None
+            embed_full = None
 
-        if getattr(match_to_finalize, "tournament_server_id", None):
+    if is_so_finish:
+        _son = getattr(match, "super_over_number", 1)
+        header = f"🤯 **SUPER OVER #{_son} — {match_to_finalize.tiebreak_winner_name} win it!** Super Over summary:"
+    else:
+        header = "🏆 **Match over! Here is the final detailed scorecard and broadcast graphic:**"
+    # A failed final post (e.g. a rate limit after a long verbose broadcast) must NOT abort
+    # finalisation - the match still has to be removed from active_games further down, or
+    # `cv livematches` / the channel stay stuck showing a finished match as live.
+    scorecard_msg = None
+    try:
+        if img_buf is not None:
+            file = discord.File(fp=img_buf, filename="final_scoreboard.png")
+            scorecard_msg = await channel.send(header, embed=embed_full, file=file)
+        else:
+            scorecard_msg = await channel.send(header, embed=embed_full)
+    except Exception as _send_err:
+        print(f"Final scorecard post failed (finalising anyway): {_send_err}")
+
+    # TBECS second-innings (match end) ads - shown at every innings end per spec.
+    try:
+        await _maybe_send_tbecs_ads(channel, match_to_finalize)
+    except Exception as _ads_err:
+        print(f"TBECS end-of-match ads failed: {_ads_err}")
+
+    # Send scorecard to match log channel if configured for this server.
+    # TBECS log channels are branded-only: if the TBECS card failed to render
+    # (generic fallback went to the match channel), skip the log post entirely.
+    _log_ok = (getattr(match_to_finalize, "tournament_type", None) != "tbecs"
+               or getattr(img_match, "_tbecs_card_ok", False))
+    if channel.guild and _log_ok:
+        log_channel_id = get_match_log_channel(str(channel.guild.id))
+        if log_channel_id:
             try:
-                match_to_finalize._scorecard_players = extract_scorecard_players(match_to_finalize)
-            except Exception as _e:
-                print(f"Could not extract scorecard players: {_e}")
-                match_to_finalize._scorecard_players = None
+                log_channel = bot.get_channel(int(log_channel_id))
+                if log_channel:
+                    img_buf.seek(0)
+                    log_file = discord.File(fp=img_buf, filename="final_scoreboard.png")
+                    t1 = match_to_finalize.innings1.batting_team["name"]
+                    t2 = match_to_finalize.innings2.batting_team["name"]
+                    _cardlink = f"\n🔗 Scorecard: {scorecard_msg.jump_url}" if scorecard_msg else ""
+                    await log_channel.send(
+                        f"📋 **Match Log** · {t1} vs {t2} · <#{channel.id}>{_cardlink}",
+                        file=log_file
+                    )
+            except Exception as _log_err:
+                print(f"Match log send failed: {_log_err}")
 
-        if getattr(match_to_finalize, "is_club", False) and _CAREER_OK:
-            try:
-                await _club_match_payout(channel, match_to_finalize)
-            except Exception as _e:
-                print(f"Club match payout failed: {_e}")
+    if getattr(match_to_finalize, "tournament_server_id", None):
+        try:
+            match_to_finalize._scorecard_players = extract_scorecard_players(match_to_finalize)
+        except Exception as _e:
+            print(f"Could not extract scorecard players: {_e}")
+            match_to_finalize._scorecard_players = None
 
-        if getattr(match_to_finalize, "is_draft", False):
-            try:
-                await _record_draft_result(channel, match_to_finalize)
-            except Exception as _e:
-                print(f"Draft result record failed: {_e}")
+    if getattr(match_to_finalize, "is_draft", False) and not getattr(match_to_finalize, "_draft_recorded", False):
+        match_to_finalize._draft_recorded = True
+        try:
+            await _record_draft_result(channel, match_to_finalize)
+        except Exception as _e:
+            print(f"Draft result record failed: {_e}")
 
-        if channel.id in active_games:
-            del active_games[channel.id]
-        _end_career_broadcast(channel.id)
+    if channel.id in active_games:
+        del active_games[channel.id]
 
-        if getattr(match_to_finalize, "tournament_server_id", None):
-            bot.dispatch("tournament_match_complete", match_to_finalize, channel)
+    if getattr(match_to_finalize, "tournament_server_id", None):
+        bot.dispatch("tournament_match_complete", match_to_finalize, channel)
+    match._finalised = True
 
 
 def _bind_later_names():
     """Called by cricverse/__init__.py once every module has loaded: these
     names are defined in modules later in the load order."""
-    global _career_summary_image, _club_match_payout, _end_career_broadcast, _force_end_channel, _record_draft_result, handle_debut_end
-    global handle_scenario_end, prompt_bowler_then_hub, prompt_club_openers, run_interactive_delivery_sequence, run_over_break_impact
+    global _force_end_channel, _record_draft_result
+    global prompt_bowler_then_hub, run_interactive_delivery_sequence, run_over_break_impact
     from cricverse.views.over_hub import (
-        _career_summary_image, _end_career_broadcast, prompt_bowler_then_hub,
-        run_interactive_delivery_sequence,
-    )
-    from cricverse.career_matches import (
-        _club_match_payout, handle_debut_end, handle_scenario_end, prompt_club_openers,
+        prompt_bowler_then_hub, run_interactive_delivery_sequence,
     )
     from cricverse.test_match import _force_end_channel
     from cricverse.impact import run_over_break_impact

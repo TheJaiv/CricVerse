@@ -25,7 +25,6 @@ from cricverse.guards import (
     CONTROL_DENIED, _channel_busy_msg, _channel_has_activity, _may_control_channel,
     channel_activity, channel_started,
 )
-from cricverse.views.over_hub import _end_career_broadcast
 from cricverse.views.setup import (
     FormatSelectView, MatchSetupState, proceed_to_conditions, with_captain,
 )
@@ -903,7 +902,6 @@ def _force_end_channel(channel_id) -> bool:
     cleared = False
     if channel_id in active_games:
         del active_games[channel_id]; cleared = True
-    _end_career_broadcast(channel_id)
     if channel_id in active_setups:
         del active_setups[channel_id]; cleared = True
     if channel_id in active_test_matches:

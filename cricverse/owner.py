@@ -21,7 +21,6 @@ from cricverse.admin_db import log_db_update
     app_commands.Choice(name="Standard (1 Sim/Day | All)", value="Standard"),
     app_commands.Choice(name="Single (1 Match Consumable)", value="Single"),
     app_commands.Choice(name="Server Pro (Unlimited on Silver/Diamond)", value="Server Pro"),
-    app_commands.Choice(name="Career Beta (Career Mode Access)", value="Career Beta"),
     app_commands.Choice(name="None (Remove)", value="None")
 ])
 @app_commands.describe(days="Optional: auto-remove the tier after this many days (0/blank = permanent).")

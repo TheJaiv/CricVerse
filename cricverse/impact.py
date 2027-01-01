@@ -79,7 +79,7 @@ class AutoImpactPromptView(discord.ui.View):
 
 def _impact_manager_uid(match: CricketMatch, team_num: int):
     """The real Discord manager of this side, or None when nobody is running it (vs-AI
-    opponent, tournament sims which use placeholder ids 0, club bots on negative ids).
+    opponent, tournament sims which use placeholder ids 0).
     A side with no manager keeps the old behaviour: the AI just makes the swap."""
     uid = match.p1_id if team_num == 1 else match.p2_id
     if not uid or uid <= 0 or _is_bot_uid(uid):

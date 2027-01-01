@@ -118,15 +118,8 @@ def _channel_player_ids(cid) -> set:
     m = active_games.get(cid) or active_test_matches.get(cid)
     if m is not None:
         _add(getattr(m, "p1_id", None), getattr(m, "p2_id", None),
-             getattr(m, "manager_id", None), getattr(m, "debut_user_id", None),
+             getattr(m, "manager_id", None),
              getattr(m, "draft_host_id", None), getattr(m, "draft_opp_id", None))
-        # Club matches have no "two players" - every squad member owns their own player.
-        for t in (getattr(m, "team1", None), getattr(m, "team2", None)):
-            if isinstance(t, dict):
-                for p in list(t.get("players", [])) + list(t.get("subs", [])):
-                    if isinstance(p, dict):
-                        _add(p.get("owner_id"))
-
     st = _channel_setup_state(cid)
     if st is not None:
         _add(getattr(st, "p1_id", None), getattr(st, "p2_id", None),

@@ -95,7 +95,6 @@ import importlib as _importlib
 
 LOAD_ORDER = (
     "cricverse.access",
-    "cricverse.views.lobby",
     "cricverse.state",
     "cricverse.guards",
     "cricverse.lifecycle",
@@ -111,7 +110,6 @@ LOAD_ORDER = (
     "cricverse.render.tbecs",
     "cricverse.match.flow",
     "cricverse.views.over_hub",
-    "cricverse.career_matches",
     "cricverse.views.setup",
     "cricverse.listener",
     "cricverse.slash_match",
@@ -130,7 +128,6 @@ LOAD_ORDER = (
     "cricverse.cogs.match",
     "cricverse.cogs.stats",
     "cricverse.cogs.draft",
-    "cricverse.cogs.career",
     "cricverse.cogs.tournament",
     "cricverse.cogs.registry",
 )

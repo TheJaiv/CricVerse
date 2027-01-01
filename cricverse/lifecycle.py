@@ -1,19 +1,44 @@
 """Background loops, on_ready and interaction tracking."""
 from core import memory as _mem
 import discord
+from discord import app_commands
 from discord.ext import tasks
 import asyncio
+import logging
 import time
-from core.subscription_manager import load_data_from_bin, load_tournament_data_from_bin, flush_saves
+from core.subscription_manager import database_loaded, flush_saves, reload_from_db
 from core import global_stats as gstats
 from core import backup as _backup
+from core import errors as _errors
 from core.owners import ADMIN_DISCORD_ID
-from cricverse.access import CAREER_MODE_ENABLED, load_careers
 from cricverse.state import active_test_matches, bot
 from cricverse.guards import (
     MATCH_IDLE_TIMEOUT, MATCH_MAX_LIFETIME, _active_channel_ids, _channel_has_activity,
     _touch_channel, channel_activity, channel_started,
 )
+
+_log = logging.getLogger("cricverse.commands")
+
+
+@bot.tree.error
+async def on_slash_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
+    """Log a failed slash command and tell the user. Without a reply Discord only shows
+    "The application did not respond". Commands bridged from `cv` have their own handler."""
+    if isinstance(error, app_commands.CheckFailure):
+        text = "❌ You cannot use that command here."
+    else:
+        orig = getattr(error, "original", error)
+        name = getattr(interaction.command, "qualified_name", "?")
+        _log.error("slash command /%s failed: %r", name, orig, exc_info=(type(orig), orig, orig.__traceback__))
+        _errors.report(orig, command=name, slash=True, guild=interaction.guild_id)
+        text = "❌ Something went wrong while running that command. Please try again."
+    try:
+        if interaction.response.is_done():
+            await interaction.followup.send(text, ephemeral=True)
+        else:
+            await interaction.response.send_message(text, ephemeral=True)
+    except discord.HTTPException as e:
+        print(f"slash error reply could not be sent: {e!r}")
 
 
 # ---- Cloud database & security ----
@@ -26,11 +51,7 @@ async def auto_sync_db():
     queued Discord interaction (10062 "Unknown interaction") and released a burst of
     backed-up REST calls straight into the rate limiter. This fires hourly regardless
     of traffic, which is why it bit at 6am with nobody playing. Off-thread now."""
-    await asyncio.to_thread(load_data_from_bin)
-    await asyncio.to_thread(load_tournament_data_from_bin)
-    if CAREER_MODE_ENABLED:
-        try: await asyncio.to_thread(load_careers)
-        except Exception as e: print(f"⚠️ load_careers failed (ignored): {e}")
+    await reload_from_db()
 
 @tasks.loop(hours=6)
 async def global_stats_backup():
@@ -130,8 +151,13 @@ async def _stats_shutdown_backup():
 @bot.event
 async def on_ready():
     print(f"Logged in successfully as {bot.user.name}")
-    await asyncio.to_thread(load_data_from_bin)
-    await asyncio.to_thread(load_tournament_data_from_bin)
+    # Discord sends on_ready again after every reconnect; the cache is current by then.
+    for _ in range(3):
+        if database_loaded():
+            break
+        await reload_from_db()
+        if not database_loaded():
+            await asyncio.sleep(10)
     # Warm the global stats from Mongo HERE. _load() is lazy, and letting it fire
     # for the first time mid-match would put a blocking Mongo read on the event
     # loop (see the 10062 "Unknown interaction" class of bug). At boot it is free.
@@ -140,9 +166,6 @@ async def on_ready():
         print(f"Global stats ready — {_n} players.")
     except Exception as e:
         print(f"⚠️ global stats load failed (ignored): {e}")
-    if CAREER_MODE_ENABLED:
-        try: await asyncio.to_thread(load_careers)
-        except Exception as e: print(f"⚠️ load_careers failed (ignored): {e}")
     if not auto_sync_db.is_running():
         auto_sync_db.start()
     if not global_stats_backup.is_running():

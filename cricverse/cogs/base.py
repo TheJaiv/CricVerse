@@ -21,7 +21,6 @@ from league import draft_mode as dm
 from core import global_stats as gstats
 from core import conditions_stats as cstats
 from core.owners import OWNER_IDS
-from cricverse.access import CM, _CAREER_OK
 from cricverse.state import active_drafts, draft_players, draft_tasks, setup_states
 from cricverse.dummy import (
     _DUMMY_RUN, _dummy_embed, _simulate_dummy_match, _simulate_dummy_test_match,
@@ -425,11 +424,6 @@ class PrefixCogBase(commands.Cog):
                     await msg.reply(f"✅ Dummy run {state} — **{done:,}** matches folded into GS + PW.")
             except Exception:
                 pass
-
-    # ===================== CAREER SEASONS & CLUBS (Phase 4) =====================
-    def _career_or_none(self, ctx):
-        return CM.get_career(ctx.author.id) if _CAREER_OK else None
-
 
     # Tournament helpers
     def _is_tourney_mgr(self, ctx, tourney):

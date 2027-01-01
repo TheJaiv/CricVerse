@@ -2,6 +2,7 @@
 
     python3 tools/save_queue_test.py
 """
+import asyncio
 import copy
 import os
 import sys
@@ -177,7 +178,7 @@ def part_async_wrappers():
     got = []
     real_main, real_t = SM.save_data_to_bin, SM.save_tournament_data_to_bin
     SM.save_data_to_bin = lambda: got.append("main") or True
-    SM.save_tournament_data_to_bin = lambda snap: got.append(snap) or True
+    SM.save_tournament_data_to_bin = lambda snap, count=None: got.append(snap) or True
     SM.DB_CACHE["tournaments"] = [{"name": "cup"}]
     try:
         SM.async_save_to_bin()
@@ -191,10 +192,129 @@ def part_async_wrappers():
         SM.save_data_to_bin, SM.save_tournament_data_to_bin = real_main, real_t
 
 
+class StoreColl(FakeColl):
+    """Also reads, deletes, and can fail or run a hook during a read."""
+    fail = False
+    during_read = None
+
+    def _check(self):
+        if self.fail:
+            raise RuntimeError("network")
+
+    def find_one(self, flt):
+        self._check()
+        doc = copy.deepcopy(self.docs.get(flt["_id"]))
+        if self.during_read:
+            hook, self.during_read = self.during_read, None
+            hook()
+        return doc
+
+    def find(self, flt):
+        self._check()
+        return [copy.deepcopy(d) for d in self.docs.values() if d.get("server_id") == flt["server_id"]]
+
+    def replace_one(self, flt, doc, upsert=False):
+        self._check()
+        super().replace_one(flt, doc, upsert)
+
+    def update_one(self, flt, change, upsert=False):
+        self._check()
+        self.docs.setdefault(flt["_id"], {"_id": flt["_id"]}).update(copy.deepcopy(change["$set"]))
+
+    def delete_one(self, flt):
+        self._check()
+        self.docs.pop(flt["_id"], None)
+
+
+def part_reload():
+    print("reload and unsaved changes")
+    db = {"main": StoreColl(), "tournaments": StoreColl()}
+    cups = db["tournaments"]
+    real_uri, real_get, real_cache = SM.MONGO_URI, SM._get_db, copy.deepcopy(SM.DB_CACHE)
+    delays = [(w, w.retry_delay) for w in (SM._MAIN_WRITER, SM._TOURNAMENT_WRITER)]
+    for w, _ in delays:
+        w.retry_delay = 0.01
+    SM.MONGO_URI, SM._get_db = "mongodb://fake", lambda: db
+    names = lambda: [t["name"] for t in SM.DB_CACHE["tournaments"]]
+    stored = lambda: [t["name"] for t in cups.docs["tournament_data"]["tournaments"]]
+    reload = lambda: asyncio.run(SM.reload_from_db())
+    try:
+        # A start-up read that fails must not let the empty cache replace the database.
+        db["main"].docs["cricket_bot_data"] = {"_id": "cricket_bot_data", "players": [{"name": "P"}]}
+        cups.docs["tournament_data"] = {"_id": "tournament_data", "tournaments": [{"name": "old", "server_id": 1}]}
+        SM.DB_CACHE.update(players=[], tournaments=[])
+        db["main"].fail = cups.fail = True
+        reload()
+        db["main"].fail = cups.fail = False
+        SM.async_save_to_bin(); SM.async_save_tournament_to_bin(); SM.flush_saves(5)
+        ok(db["main"].docs["cricket_bot_data"]["players"] and stored() == ["old"],
+           "nothing is written while the database was never read")
+        ok(reload() == [] and names() == ["old"] and SM.database_loaded(), "the next reload fills the cache")
+
+        # A result whose save is still waiting survives a reload.
+        SM.DB_CACHE["tournaments"].append({"name": "finished", "server_id": 2})
+        SM.async_save_tournament_to_bin()
+        ok(reload() == [] and names() == ["old", "finished"] == stored(), "a pending save is written before the reload")
+
+        # Mongo down: the change stays in memory, and is written once it is back.
+        SM.DB_CACHE["tournaments"].append({"name": "offline", "server_id": 3})
+        cups.fail = True
+        SM.async_save_tournament_to_bin()
+        problems = reload()
+        ok("offline" in names() and problems, "an unsaved change blocks the reload, which says so")
+        cups.fail = False
+        ok(reload() == [] and "offline" in names() and "offline" in stored(), "it is saved once Mongo is back")
+
+        # A change made while the database is being read.
+        def during():
+            SM.DB_CACHE["tournaments"].append({"name": "meanwhile", "server_id": 4})
+            SM.async_save_tournament_to_bin()
+        cups.during_read = during
+        ok(reload() == [] and "meanwhile" in names(), "a change during the read is kept")
+
+        # Edits made in the database arrive when nothing is waiting.
+        cups.docs["tournament_data"]["tournaments"] = [{"name": "edited", "server_id": 1}]
+        ok(reload() == [] and names() == ["edited"], "database edits still arrive")
+
+        # Players seeded while an unseeded bot runs.
+        SM.DB_CACHE["players"] = []
+        SM.async_save_to_bin(); SM.flush_saves(5)
+        ok(db["main"].docs["cricket_bot_data"]["players"] == [{"name": "P"}], "an empty player list never erases a seed")
+
+        # Cancel, replay: the old scorecard may not come back, and nothing blocks the caller.
+        cup = tbecs_tournament()[0]
+        cup["name"] = "big"
+        SM.DB_CACHE["tournaments"] = [cup]
+        SM.async_save_tournament_to_bin(); SM.flush_saves(5)
+        ok("tbecsmatch_9_1" in cups.docs, "the scorecard is stored")
+        cup["schedule"][0]["result"] = None
+        SM.tbecs_forget_match(9, 1)
+        ok("tbecsmatch_9_1" in cups.docs, "forgetting a match does not touch the database itself")
+        SM.async_save_tournament_to_bin()
+        cup["schedule"][0]["result"] = {"winner": "B", "scorecard_players": [9]}
+        SM.async_save_tournament_to_bin(); SM.flush_saves(5)
+        ok(cups.docs["tbecsmatch_9_1"]["heavy"] == {"scorecard_players": [9]}, "a replay stores its own scorecard")
+        cup["schedule"][0]["result"] = None
+        SM.tbecs_forget_match(9, 1)
+        SM.async_save_tournament_to_bin(); SM.flush_saves(5)
+        ok("tbecsmatch_9_1" not in cups.docs and not SM._tbecs_forgets, "a cancelled match loses its document")
+        result = asyncio.run(SM.save_all_now())
+        ok(result == {"main": True, "tournaments": True}, "save_all_now reports success")
+    finally:
+        SM.MONGO_URI, SM._get_db = real_uri, real_get
+        SM.DB_CACHE.clear(); SM.DB_CACHE.update(real_cache)
+        for w, d in delays:
+            w.retry_delay = d
+        for k in SM._loaded:
+            SM._loaded[k] = SM._load_failed[k] = False
+        SM._tbecs_persisted.clear()
+
+
 def main():
     part_writer()
     part_tournament_save()
     part_async_wrappers()
+    part_reload()
     if FAIL:
         print(f"\n{FAIL} CHECK(S) FAILED, {PASS} passed")
         sys.exit(1)

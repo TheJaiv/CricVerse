@@ -79,8 +79,6 @@ def run(match, *, fail_render=False, calls=2):
         await asyncio.sleep(0.05)          # the wait in the render queue
         if fail_render:
             raise RuntimeError("render failed")
-        if fn.__name__ == "_career_summary_image":
-            return None
         return io.BytesIO(b"png")
 
     def rebuild(m):
@@ -108,14 +106,106 @@ def run(match, *, fail_render=False, calls=2):
     return posts, seen["rebuilds"], seen["renders"], results
 
 
+def final_match():
+    m = new_match(is_draft=True, tournament_server_id="1")
+    m.innings1.total_runs = 10
+    m.innings2 = B.InningsState(m.team2, m.team1)
+    m.innings2.total_runs = 5
+    m.current_innings, m.current_innings_num, m.target = m.innings2, 2, 11
+    return m
+
+
+class _Bot:
+    def __init__(self, fail):
+        self.fail = fail
+
+    def dispatch(self, *args):
+        if self.fail:
+            raise RuntimeError("dispatch failed")
+
+
+def finish(match, *, seen, calls=1, fail_cleanup=False):
+    """Run handle_innings_end on a finished second innings, counting side effects."""
+    channel = _Channel()
+    channel.id, channel.guild = 4242, None
+    flow.active_games[channel.id] = match
+
+    async def slow_render(fn, *args, **kwargs):
+        await asyncio.sleep(0.05)
+        return io.BytesIO(b"png")
+
+    async def draft(ch, m):
+        seen["draft"] += 1
+
+    async def nothing(*args, **kwargs):
+        pass
+
+    def count(*args):
+        seen["counts"] += 1
+
+    def record(m):
+        seen["records"] += 1
+
+    patches = [
+        (flow, "run_render", slow_render), (flow, "render_full_scorecard_embed", lambda m, n: None),
+        (flow, "_maybe_send_tbecs_ads", nothing), (flow, "_record_draft_result", draft),
+        (flow, "_increment_match_count", count), (flow, "bot", _Bot(fail_cleanup)),
+        (flow, "extract_scorecard_players", lambda m: []),
+        (flow.gstats, "record_limited_overs_match", record),
+        (flow.cstats, "record_limited_overs_match", lambda m: None),
+    ]
+    saved = [(o, k, getattr(o, k)) for o, k, _ in patches]
+    for o, k, v in patches:
+        setattr(o, k, v)
+    try:
+        async def together():
+            return await asyncio.gather(*(flow.handle_innings_end(_Ctx(channel), match)
+                                          for _ in range(calls)), return_exceptions=True)
+        results = asyncio.run(together())
+    finally:
+        for o, k, v in saved:
+            setattr(o, k, v)
+        flow.active_games.pop(channel.id, None)
+    return [p for p in channel.posts if "Match over" in p], results
+
+
+def part_final_innings():
+    once = {"records": 1, "counts": 1, "draft": 1}
+    zero = dict.fromkeys(once, 0)
+
+    seen = dict(zero)
+    m = final_match()
+    posts, _ = finish(m, calls=2, seen=seen)
+    ok(len(posts) == 1, f"two calls during the final render post the result once ({len(posts)})")
+    ok(seen == once, f"and record the match once ({seen})")
+    posts, _ = finish(m, seen=seen)
+    ok(not posts and seen == once, f"a call after the match is finalised does nothing ({seen})")
+
+    seen = dict(zero)
+    m = final_match()
+    _, results = finish(m, seen=seen, fail_cleanup=True)
+    ok(isinstance(results[0], RuntimeError), "a failure midway is raised")
+    posts, results = finish(m, seen=seen)
+    ok(results == [None] and len(posts) == 1, "after a failure midway the match can be finished")
+    ok(seen == once, f"the retry does not record again ({seen})")
+
+    seen = dict(zero)
+    m = final_match()
+    m.innings2.total_runs, m.format_overs = 10, 50     # a tied 50-over match asks first
+    finish(m, seen=seen)
+    ok(seen == zero, f"a tie waiting on the Super Over choice records nothing ({seen})")
+    m.tie_accepted = True
+    finish(m, seen=seen)
+    ok(seen == once, f"ending it as a tie then records it ({seen})")
+
+
 def main():
+    part_final_innings()
     posts, rebuilds, renders, _ = run(new_match())
     ok(len(posts) == 1, f"two calls during the render post the innings break once ({len(posts)})")
     ok(rebuilds == 1, f"two calls build the second innings once ({rebuilds})")
 
     _, _, renders, _ = run(new_match(), calls=1)
-    ok("_career_summary_image" not in renders,
-       f"a non-career match does not queue the career summary render ({renders})")
     ok(renders == ["generate_final_score_image"], f"it renders the final score image once ({renders})")
 
     m = new_match()

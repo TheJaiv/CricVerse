@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>A cricket simulation bot for Discord</b><br>
-  Ball-by-ball match engine · multi-format tournaments · draft mode · player careers
+  Ball-by-ball match engine · multi-format tournaments · draft mode
 </p>
 
 <p align="center">
@@ -13,8 +13,8 @@
 </p>
 
 <p align="center">
-  <img src="assets/demo_test_summary.png" alt="A simulated Test match summary rendered by the bot" width="720">
-  <br><i>An actual match summary rendered by the bot (5-day Test, fully simulated)</i>
+  <img src="assets/demo_t20_summary.png" alt="A simulated T20 match summary rendered by the bot" width="720">
+  <br><i>A match summary rendered by the bot (T20, fully simulated)</i>
 </p>
 
 ## What it is
@@ -22,8 +22,7 @@
 CricVerse simulates cricket at the per-ball level - every delivery is a contest
 between a batter and a bowler, shaped by pitch, weather, ball age, match
 situation, and player ratings. It runs T20, ODI, and Test matches (including
-day-night pink-ball Tests), full tournaments, a knowledge-based draft mode, and
-a persistent player-career layer - all inside Discord, with broadcast-style
+day-night pink-ball Tests), full tournaments, and a knowledge-based draft mode - all inside Discord, with broadcast-style
 scorecards rendered as images.
 
 Everything is playable both interactively (pick your delivery and shot each
@@ -55,10 +54,6 @@ ball) or instantly simulated.
   question ("name a leg-spinner", "name a finisher keeper") and captains build
   a balanced XI from memory before the match is played out. 1v1 or vs AI.
 
-**Career mode**
-- Create a player, earn coins from solo scenarios and club matches, upgrade
-  attributes, climb tiers (Bronze through Diamond) with matching Discord roles.
-
 **Player system**
 - 1,200+ players with batting/bowling ratings, roles, and playing-style
   archetypes, plus per-server rating overrides.
@@ -69,7 +64,13 @@ Python 3.11+, [discord.py](https://github.com/Rapptz/discord.py) 2.x (slash +
 prefix commands), MongoDB via pymongo for persistence, Pillow for image
 rendering, and a small Flask server for uptime pings.
 
-## Getting started
+## Play without hosting
+
+You don't have to run your own copy. CricVerse is already live as a public
+Discord bot: [add it to your server](https://discord.com/oauth2/authorize?client_id=1509627855347257534&permissions=8&integration_type=0&scope=bot) and start a match with
+`cv match`. You need the "Manage Server" permission on the server to add a bot.
+
+## Host your own copy
 
 ```bash
 git clone https://github.com/TheJaiv/CricVerse.git
@@ -95,7 +96,6 @@ tournament, `cvd` = draft).
 | `cvd [@opponent]` | Blind draft, then the drafted XIs play it out |
 | `cvt create` / `cvt start` | Create and launch a tournament |
 | `cvt fixtures` / `cvt standings` / `cvt bracket` | Track a running tournament |
-| `cv career` | Create and manage your career player |
 | `cv searchplayer <name>` | Look up a player's ratings |
 
 ## Project layout
@@ -104,7 +104,6 @@ tournament, `cvd` = draft).
 bot.py         Discord client, commands, interactive flows, image rendering
 engine/        Ball-by-ball simulation: t20, odi, test + test scorecard images
 league/        Tournaments, rating ladder, stadiums, draft mode
-career/        Career mode: progression, club matches, UI views
 core/          MongoDB persistence, tiers/quotas, keep-alive server
 data/          Player database (CSV), ratings dump, curated draft pool
 assets/        Image templates and fonts for rendered scorecards
@@ -122,7 +121,6 @@ Offline flow tests exercise the real bot code headlessly - no Discord or
 database connection needed:
 
 ```bash
-python3 tools/career_flow_test.py    # 170 checks
 python3 tools/ipl_flow_test.py       # 79 checks incl. 300 fuzzed seasons
 python3 tools/rating_league_test.py  # 21 checks
 ```

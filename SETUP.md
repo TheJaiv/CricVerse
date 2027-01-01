@@ -28,11 +28,11 @@ pip install -r requirements.txt
 3. Still on the Bot tab, scroll to **Privileged Gateway Intents** and enable:
    - **Message Content Intent** (required - the `cv` prefix commands read
      message text)
-   - **Server Members Intent** (used for career tier roles and lobbies)
+   - **Server Members Intent**
 4. Invite the bot to your server: open **OAuth2 > URL Generator**, tick the
    `bot` and `applications.commands` scopes, then under Bot Permissions tick:
    - Send Messages, Embed Links, Attach Files, Read Message History,
-     Add Reactions, Use External Emojis, Manage Roles (for career tier roles)
+     Add Reactions, Use External Emojis
 
    Open the generated URL in your browser and add the bot to your server.
 
@@ -72,7 +72,6 @@ Edit `.env`:
 | `ADMIN_DISCORD_ID` | yes | Your Discord user ID - enables owner-only admin commands. Co-owners are listed in `OWNER_IDS` in `core/owners.py`. (In Discord: Settings > Advanced > Developer Mode, then right-click your name > Copy User ID.) |
 | `MONGO_DB` | no | Database name, default `cricket_bot` |
 | `LOG_CHANNEL_ID` | no | Channel ID for DB/update log messages |
-| `CAREER_MODE` | no | `1` to enable career mode (default on) |
 | `PORT` | no | Keep-alive web server port, default 8080 |
 
 ## 5. Run it
@@ -118,7 +117,7 @@ uptime pinger (e.g. UptimeRobot) at it to keep the instance awake.
   to an hour the very first time; the `cv` prefix commands work immediately.
 - **`ServerSelectionTimeoutError` from pymongo** - your `MONGO_URI` is wrong
   or Network Access in Atlas doesn't allow your IP.
-- **Career/admin commands say you're not allowed** - set `ADMIN_DISCORD_ID`
+- **Admin commands say you're not allowed** - set `ADMIN_DISCORD_ID`
   to your own user ID and restart.
 - **Images fail to render** - make sure the `assets/` folder is present next
   to `bot.py`; the scorecards are drawn onto those templates.
@@ -128,7 +127,6 @@ uptime pinger (e.g. UptimeRobot) at it to keep the instance awake.
 None of these need Discord or a database:
 
 ```bash
-python3 tools/career_flow_test.py
 python3 tools/ipl_flow_test.py
 python3 tools/rating_league_test.py
 python3 tools/sim_harness.py        # engine calibration report (slow)

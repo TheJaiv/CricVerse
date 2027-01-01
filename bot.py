@@ -49,14 +49,7 @@ _HOMES = {
         "toggle_restricted_channel", "tune_allocator", "update_player", "update_server_tier", "update_user_tier",
     ),
     "cricverse.access": (
-        "CAREER_GUI_ENABLED", "CAREER_MODE_ENABLED", "CAREER_PUBLIC", "CM", "LOG_CHANNEL_ID", "_CAREER_OK",
-        "_CAREER_SOON", "_TIER_ROLE_COLORS", "_TIER_ROLE_PREFIX", "_attr_bar", "_can_use_career", "_career_attrs",
-        "_career_err", "_gui_err", "_is_career_staff", "_is_premium", "_log_env", "_sync_tier_role",
-        "_tier_embed_color", "career_clubs", "career_condition", "career_drs", "career_fielding", "career_live",
-        "career_match", "career_season", "career_ui", "load_careers",
-    ),
-    "cricverse.views.lobby": (
-        "LeaderboardView", "_LB_CATS", "_build_lb_embed", "_get_live_lobby", "_lobby_embed",
+        "LOG_CHANNEL_ID", "_log_env",
     ),
     "cricverse.state": (
         "CricketBot", "_format_match_no_label", "_increment_match_count", "_set_match_count", "active_drafts", "active_games",
@@ -72,11 +65,10 @@ _HOMES = {
         "reap_idle_matches",
     ),
     "cricverse.models.match": (
-        "BatterStats", "BowlerStats", "ClubMatch", "CricketMatch", "InningsState", "TEAMS_DATA",
-        "_EQUAL_TEMPLATE", "_PROTAGONIST_NAMES", "_RIVAL_NAMES", "_TEST_DIFFICULTY", "_TEST_WK_SLOT", "_TestDifficultyView",
-        "_TestFormatView", "_apply_order_pins", "_bowler_is_bot", "_build_equal_xi", "_clamp_rt", "_db_rated",
-        "_is_bot_uid", "_is_career_match", "_match_max_wickets", "_scaled_xi_from_template", "_striker_is_bot", "build_test_away_xi",
-        "build_test_home_xi",
+        "BatterStats", "BowlerStats", "CricketMatch", "InningsState", "TEAMS_DATA", "_EQUAL_TEMPLATE",
+        "_PROTAGONIST_NAMES", "_RIVAL_NAMES", "_TEST_DIFFICULTY", "_TEST_WK_SLOT", "_TestDifficultyView", "_TestFormatView",
+        "_apply_order_pins", "_build_equal_xi", "_clamp_rt", "_db_rated", "_is_bot_uid", "_match_max_wickets",
+        "_scaled_xi_from_template", "build_test_away_xi", "build_test_home_xi",
     ),
     "cricverse.sim": (
         "_ODI_ENGINE_MIN_OVERS", "_bowling_options", "_build_tournament_sim_match", "_can_bowl", "_dismissed_batter", "_impact_add_bowler",
@@ -119,19 +111,10 @@ _HOMES = {
         "trigger_super_over",
     ),
     "cricverse.views.over_hub": (
-        "ActionButton", "BattingView", "DRSView", "FieldingView", "OverControlHubView", "PaceBowlingView",
-        "SpinBowlingView", "_FieldButton", "_THEME_LOGO_CACHE", "_award_dropped_runs", "_career_result_line", "_career_summary_image",
-        "_career_turn", "_end_career_broadcast", "_innings_is_over", "_insert_next_batter", "_maybe_fielding_chance", "_overcard_batter_id",
-        "_overcard_controller_id", "_resolve_fielding", "_run_career_review", "_send_career_commentary", "_send_scoreboard", "_send_wicket_summary",
-        "_theme_logo_bytes", "prompt_batter_shot", "prompt_bowler_then_hub", "prompt_new_over_bowler", "prompt_next_batter", "prompt_over_pacing_hub",
-        "run_interactive_delivery_sequence",
-    ),
-    "cricverse.career_matches": (
-        "ClubNameModal", "ClubNameView", "ScenarioConfirmView", "_DEBUT_OVERS", "_DEBUT_TARGET", "_SCENARIO_DEFS",
-        "_SEASON_FIRST", "_SEASON_LAST", "_ScenarioDiffSelect", "_academy_player", "_apply_club_names", "_build_club_team",
-        "_build_debut_teams", "_challenge_attack", "_challenge_batting", "_club_begin_toss", "_club_match_payout", "_scenario_player_team",
-        "_season_ai_player", "_season_squad", "handle_debut_end", "handle_scenario_end", "prompt_club_openers", "start_club_match",
-        "start_debut_match", "start_scenario_match", "start_season_match", "start_story_match",
+        "ActionButton", "BattingView", "DRSView", "OverControlHubView", "PaceBowlingView", "SpinBowlingView",
+        "_THEME_LOGO_CACHE", "_innings_is_over", "_insert_next_batter", "_overcard_batter_id", "_overcard_controller_id", "_send_scoreboard",
+        "_send_wicket_summary", "_theme_logo_bytes", "prompt_batter_shot", "prompt_bowler_then_hub", "prompt_new_over_bowler", "prompt_next_batter",
+        "prompt_over_pacing_hub", "run_interactive_delivery_sequence",
     ),
     "cricverse.views.setup": (
         "CaptainSelectView", "CustomOversModal", "FormatSelectView", "ImpactPlayerView", "MatchSetupState", "PitchWeatherView",

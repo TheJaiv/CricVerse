@@ -115,13 +115,14 @@ def test_worker_count_from_env():
         ok(got == want, f"CRICVERSE_RENDER_WORKERS={value!r} gives {want} workers (got {got!r} {out.stderr.strip()[-200:]})")
 
 
-def test_shared_theme_fonts_from_two_threads():
-    from PIL import Image, ImageDraw
-    from career.ui import theme
+def test_cached_fonts_from_two_threads():
+    from PIL import Image, ImageDraw, ImageFont
+    from core.fonts import install_font_cache
+    install_font_cache()
 
     def draw():
         im = Image.new("RGBA", (800, 100))
-        ImageDraw.Draw(im).text((10, 10), "CricVerse 214/6 (20) RR 10.70", font=theme.font(40), fill="white")
+        ImageDraw.Draw(im).text((10, 10), "CricVerse 214/6 (20) RR 10.70", font=ImageFont.truetype("assets/fonts/DejaVuSans-Bold.ttf", 40), fill="white")
         return im.tobytes()
 
     want = draw()
@@ -139,7 +140,7 @@ def test_shared_theme_fonts_from_two_threads():
         t.start()
     for t in threads:
         t.join()
-    ok(not errors, f"no errors drawing with shared theme fonts from two threads {errors[:1]}")
+    ok(not errors, f"no errors drawing with cached fonts from two threads {errors[:1]}")
     ok(len(results) == 60 and all(r == want for r in results),
        "every image drawn on two threads matches one drawn alone")
 
@@ -149,7 +150,7 @@ def main():
                  test_loop_stays_responsive, test_error_reaches_caller, test_context_vars_copied):
         asyncio.run(test())
     test_worker_count_from_env()
-    test_shared_theme_fonts_from_two_threads()
+    test_cached_fonts_from_two_threads()
     if FAIL:
         print(f"\n{FAIL} CHECK(S) FAILED, {PASS} passed")
         sys.exit(1)

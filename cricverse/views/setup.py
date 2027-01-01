@@ -13,7 +13,6 @@ from cricverse.state import active_games, active_setups, bot, setup_states
 from cricverse.models.match import CricketMatch, InningsState
 from cricverse.match.flow import loop_entire_match_simulation
 from cricverse.views.over_hub import prompt_bowler_then_hub
-from cricverse.career_matches import prompt_club_openers
 
 
 
@@ -1024,10 +1023,7 @@ class TossDecisionView(discord.ui.View):
         apply_toss_decision(self.match, choice)
         await interaction.response.defer()
         await interaction.message.edit(view=None)
-        if getattr(self.match, "is_club", False):
-            await prompt_club_openers(interaction, self.match)
-        else:
-            await prompt_bowler_then_hub(interaction, self.match)
+        await prompt_bowler_then_hub(interaction, self.match)
     @discord.ui.button(label="🏏 Bat First", style=discord.ButtonStyle.success)
     async def bat(self, interaction, button): await self.finalize_toss(interaction, "Bat")
     @discord.ui.button(label="🎯 Bowl First", style=discord.ButtonStyle.danger)

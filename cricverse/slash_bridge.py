@@ -1,21 +1,21 @@
 """Slash versions of the everyday `cv` commands.
 
-The prefix commands stay exactly as they are (`cv profile` keeps working). This module
-builds grouped slash commands (`/career profile`) that run the *same* callbacks, using
+The prefix commands stay exactly as they are (`cv teams` keeps working). This module
+builds grouped slash commands (`/team list`) that run the *same* callbacks, using
 discord.py's hybrid-command machinery: a `HybridCommand` wraps the prefix callback, a
 `HybridAppCommand` turns its signature (str, int, discord.Member, a keyword-only "rest
 of the line" string) into slash options, and the callback receives a `Context` built
 from the interaction. Command bodies need no changes.
 
 Converting the commands to `hybrid_command` in place was not an option: a hybrid group
-renames the prefix command too (`/career daily` would turn `cv daily` into
-`cv career daily`).
+renames the prefix command too (`/team save` would turn `cv saveteam` into
+`cv team save`).
 
 How a bridged invocation is answered (`SlashContext`):
 
 * The first `ctx.send` answers the interaction. It returns a channel copy of that
   message, because interaction-token edits stop working after 15 minutes and some
-  commands keep editing their reply for longer (live cards, lobbies).
+  commands keep editing their reply for longer (live cards).
 * Later sends go to the channel as normal bot messages, exactly as with `cv`.
 * A command still silent after `DEFER_AFTER` seconds is deferred ("thinking..."), so it
   never misses Discord's 3-second window.
@@ -49,50 +49,6 @@ FAILED_GRACE = 1.0
 Mapping = Dict[str, Union[str, Tuple[str, Dict[str, str]]]]
 
 GLOBAL_GROUPS: Dict[str, Tuple[str, Mapping]] = {
-    "career": ("Your CricVerse career", {
-        "start": "start_career",
-        "profile": "profile",
-        "stats": "stats",
-        "balance": "balance",
-        "upgrade": "upgrade",
-        "fielding": "fielding",
-        "fitness": "fitness",
-        "rest": "rest",
-        "play": "play",
-        "debut": "debut",
-        "scenario": "scenario",
-        "schedule": "schedule",
-        "season": "season",
-        "history": "history",
-        "ladder": "ladder",
-        "leaderboard": "leaderboard",
-        "quests": "quests",
-        "rename": "rename",
-        "retire": "retire",
-        "synctier": "synctier",
-        "help": "chelp",
-        "coins": ("Daily, weekly and monthly coin rewards", {
-            "daily": "daily",
-            "weekly": "weekly",
-            "monthly": "monthly",
-        }),
-        "club": ("Clubs, offers and contracts", {
-            "list": "clubs",
-            "offers": "offers",
-            "sign": "sign",
-            "season": "clubseason",
-        }),
-        "lobby": ("Club match lobbies", {
-            "create": "create_match",
-            "join": "joinmatch",
-            "leave": "leavematch",
-            "show": "lobby",
-            "start": "startmatch",
-            "cancel": "cancelmatch",
-            "swap": "swap",
-            "addbot": "addbot",
-        }),
-    }),
     "draft": ("Head-to-head player drafts", {
         "start": "draft",
         "wins": "draft lb",
@@ -142,14 +98,11 @@ HOME_GROUPS: Dict[str, Tuple[str, Mapping]] = {
         "channel_lock": "toggle_channel_lock",
         "ratings_channel": "toggle_ratings_channel",
         "deleteplayer": "deleteplayer",
-        "allratings": "allratings",
         "conditionsreset": "conditionsreset",
         "exportstats": "exportstats",
         "playerlistratings": "playerlistratings",
         "setcount": "setcount",
         "syncstats": "syncstats",
-        "grant_premium": "grant_premium",
-        "delete_career": "delete_career",
         "bestpitch": "bestpitch",
         "bestxi": "bestxi",
     }),

@@ -30,7 +30,10 @@ import shutil
 import tempfile
 from typing import Awaitable, Callable, List, Optional, Sequence
 
+import bson
 from bson import json_util
+from bson.codec_options import CodecOptions
+from bson.raw_bson import RawBSONDocument
 
 log = logging.getLogger("cricverse.backup")
 
@@ -43,6 +46,40 @@ _JSON_OPTIONS = json_util.CANONICAL_JSON_OPTIONS
 # zlib holds some output back until it is flushed; leave room for it when deciding
 # whether the next document still fits in the current part.
 _PART_MARGIN = 512 * 1024
+# Documents are read as raw BSON. One above this size is turned into JSON piece by piece:
+# a 10 MB tournaments document needs about 250 MB as Python objects and JSON text at once.
+_WHOLE_LIMIT = 64 * 1024
+
+
+def _json_chunks(value):
+    """The Extended JSON of `value`, as strings of a limited size."""
+    if isinstance(value, RawBSONDocument):
+        if len(value.raw) <= _WHOLE_LIMIT:
+            yield json_util.dumps(bson.decode(value.raw), json_options=_JSON_OPTIONS)
+            return
+        # A fresh wrapper: the unpacked fields go away with it, not with the parent.
+        sep = "{"
+        for key, child in RawBSONDocument(value.raw).items():
+            yield f"{sep}{json_util.dumps(key)}: "
+            yield from _json_chunks(child)
+            sep = ", "
+        yield "}"
+    elif isinstance(value, list):
+        sep = "["
+        for child in value:
+            yield sep
+            yield from _json_chunks(child)
+            sep = ", "
+        yield "]" if value else "[]"
+    else:
+        yield json_util.dumps(value, json_options=_JSON_OPTIONS)
+
+
+def _line_size(doc) -> int:
+    """Bytes of JSON to expect from a document (an estimate for a large one)."""
+    if isinstance(doc, RawBSONDocument) and len(doc.raw) > _WHOLE_LIMIT:
+        return 2 * len(doc.raw)
+    return sum(len(c.encode("utf-8")) for c in _json_chunks(doc)) + 1
 
 
 def interval_days() -> float:
@@ -132,14 +169,19 @@ def export_collections(db, out_dir: str, part_limit: int = PART_LIMIT,
             raw = gz = None
 
         try:
-            for doc in db[name].find({}, batch_size=200):
-                line = (json_util.dumps(doc, json_options=_JSON_OPTIONS) + "\n").encode("utf-8")
+            coll = db[name]
+            if hasattr(coll, "with_options"):
+                coll = coll.with_options(codec_options=CodecOptions(document_class=RawBSONDocument))
+            for doc in coll.find({}, batch_size=200):
+                size = _line_size(doc)
                 if gz is None:
                     open_part()
-                elif coll_parts[-1].docs and raw.tell() + len(line) + _PART_MARGIN > part_limit:
+                elif coll_parts[-1].docs and raw.tell() + size + _PART_MARGIN > part_limit:
                     close_part()
                     open_part()
-                gz.write(line)
+                for chunk in _json_chunks(doc):
+                    gz.write(chunk.encode("utf-8"))
+                gz.write(b"\n")
                 coll_parts[-1].docs += 1
         finally:
             if gz is not None:

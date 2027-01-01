@@ -30,7 +30,7 @@ def _help_home_embed():
     )
     e.add_field(
         name="/ Slash commands",
-        value="`/career` · `/team` · `/draft` · `/game` · `/stats` · `/server` · `/tournament`\n"
+        value="`/team` · `/draft` · `/game` · `/stats` · `/server` · `/tournament`\n"
               "-# Same commands as `cv`, grouped. Type `/` to browse.",
         inline=False
     )
@@ -137,7 +137,7 @@ def _help_owner_embed():
                "`cvt dev_setup` — fill squads with random players & auto-start (testing)\n"
                "`cvt set_schedule` — set a custom fixture order"),
         inline=False)
-    e.add_field(name="User Tiers",   value="`Basic` · `Standard` · `Single` · `Server Pro` · `Career Beta` · `None`", inline=True)
+    e.add_field(name="User Tiers",   value="`Basic` · `Standard` · `Single` · `Server Pro` · `None`", inline=True)
     e.add_field(name="Server Tiers", value="`Bronze` · `Silver` · `Gold` · `Diamond` · `None`",       inline=True)
     return e
 

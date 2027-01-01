@@ -2,7 +2,7 @@
 
 Usage:
     python3 tools/run_tests.py                  # all suites
-    python3 tools/run_tests.py career_flow      # only the named suites
+    python3 tools/run_tests.py ipl_flow      # only the named suites
     python3 tools/run_tests.py --timeout 300    # per-suite time limit in seconds
 
 Suites always run from the repository root with production services switched off:
@@ -99,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="directory holding the *_test.py suites")
     parser.add_argument("--timeout", type=float, default=900,
                         help="seconds before a suite is killed and counted as failed")
-    parser.add_argument("names", nargs="*", help="run only these suites, e.g. career_flow")
+    parser.add_argument("names", nargs="*", help="run only these suites, e.g. ipl_flow")
     args = parser.parse_args(argv)
 
     suites = discover(args.dir)

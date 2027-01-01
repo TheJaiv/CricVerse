@@ -386,11 +386,12 @@ def available_formats(pitch=None, weather=None):
     if weather:
         flt["weather"] = weather
     try:
-        docs = list(_get_db()[COLLECTION].find(flt, {"fmt": 1}))
+        # distinct() lets Mongo return just the format names instead of one document
+        # per stored combo.
+        seen = set(_get_db()[COLLECTION].distinct("fmt", flt))
     except Exception as e:
         print(f"conditions_stats available_formats read failed: {e}")
         return []
-    seen = {d.get("fmt") for d in docs}
     return [f for f in FORMATS if f in seen]
 
 

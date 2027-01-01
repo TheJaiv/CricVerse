@@ -35,7 +35,6 @@ Set these in the service's **Environment** tab. Secrets never go in the repo.
 | `MONGO_DB` | `cricket_bot` | default if unset |
 | `ADMIN_DISCORD_ID` | owner's Discord user ID | |
 | `LOG_CHANNEL_ID` | channel for bot logs | optional |
-| `CAREER_MODE`, `CAREER_PUBLIC`, `CAREER_GUI`, `CAREER_GUI_EDIT_INTERVAL` | see `.env.example` | |
 | `MALLOC_ARENA_MAX` | `2` | **new**, see below |
 | `CRICVERSE_RENDER_WORKERS` | leave unset (2) | optional, see below |
 | `CRICVERSE_HOME_GUILD_ID` | your own server's ID | optional, see below |
@@ -62,7 +61,7 @@ redeploy; nothing else changes.
 
 ### `CRICVERSE_RENDER_WORKERS`
 
-Every image (scorecards, tables, career and live cards) is drawn on a small pool of
+Every image (scorecards, tables, live cards) is drawn on a small pool of
 worker threads, so a render never freezes the bot. At most this many images are drawn
 at once; the rest wait their turn. Each render holds a few full-size images in
 memory, so the default of 2 also keeps memory spikes small. Raise it only if images
@@ -70,7 +69,7 @@ are slow to arrive during busy tournament days and the instance has memory to sp
 
 ### `CRICVERSE_HOME_GUILD_ID`
 
-The everyday commands have slash versions everywhere (`/career profile`, `/team list`,
+The everyday commands have slash versions everywhere (`/team list`,
 `/game over`, ...). The owner tools (`/owner memstats`, `/owner sync`, ...) are only
 registered in this one server, so other servers never see them. Each tool still
 checks that the caller is an owner. Leave it unset to keep the owner tools prefix-only.
@@ -185,7 +184,7 @@ To run exactly the same thing on your own computer:
 
 ```
 python3 tools/run_tests.py               # every suite
-python3 tools/run_tests.py career_flow   # just one
+python3 tools/run_tests.py ipl_flow   # just one
 ```
 
 It prints one PASS or FAIL line per suite, then the last 40 lines of anything that

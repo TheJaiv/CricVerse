@@ -16,7 +16,7 @@ import os
 import json
 from league.tournament_manager import _LOGO_BYTES
 from core.subscription_manager import (
-    load_data_from_bin, load_tournament_data_from_bin, save_data_to_bin,
+    reload_from_db, save_all_now,
     save_tournament_data_to_bin, update_user_tier, update_server_tier, get_auth_admins,
     toggle_auth_admin, bulk_grant_tier, list_expiring_subs, list_all_subs, remove_subs_by_indexes,
     get_all_players, add_player, update_player, delete_players, clean_duplicate_players,
@@ -26,7 +26,6 @@ from core.subscription_manager import (
     reset_server_override, get_server_overrides,
 )
 from core.owners import OWNER_IDS
-from cricverse.access import CM, _CAREER_OK
 from cricverse.state import active_games, active_test_matches
 from cricverse.render.emoji import _EMOJI_IMG_CACHE
 from cricverse.admin_db import (
@@ -71,6 +70,8 @@ class AdminCog(PrefixCogBase):
         if isinstance(error, (commands.MissingRequiredArgument, commands.BadArgument, commands.TooManyArguments)):
             usage = ctx.command.help.split("Usage: ")[1] if ctx.command.help and "Usage: " in ctx.command.help else f"{ctx.command.name} [arguments...]"
             await _safe_send(f"❌ **Invalid Usage!** {ctx.author.mention}, the correct format is:\n`{ctx.prefix}{usage}`")
+        elif isinstance(error, commands.NoPrivateMessage):
+            await _safe_send("❌ This command only works in a server, not in a DM.")
         else:
             _log.error("command %s failed: %r", ctx.command, orig,
                        exc_info=(type(orig), orig, orig.__traceback__))
@@ -94,8 +95,8 @@ class AdminCog(PrefixCogBase):
         if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         try:
-            res = await asyncio.to_thread(save_data_to_bin)
-            res_t = await asyncio.to_thread(save_tournament_data_to_bin)
+            saved = await save_all_now()
+            res, res_t = saved["main"], saved["tournaments"]
             lines = []
             if res is None:
                 lines.append("❌ Main DB skipped — MONGO_URI missing.")
@@ -163,8 +164,6 @@ class AdminCog(PrefixCogBase):
         def mb(v):
             return f"{v:.1f} MB" if v is not None else "n/a (not Linux)"
 
-        logos = list(_LOGO_BYTES.values())
-        careers = len(getattr(CM, "CAREER_CACHE", {})) if _CAREER_OK else "career mode off"
         rows = [
             ("RSS now" + trimmed, mb(_mem.rss_mb())),
             ("Peak RSS", mb(_mem.peak_rss_mb())),
@@ -172,8 +171,7 @@ class AdminCog(PrefixCogBase):
             ("Guilds", len(self.bot.guilds)),
             ("Shards", getattr(self.bot, "shard_count", None) or 1),
             ("Cached messages", len(self.bot.cached_messages)),
-            ("Careers cached", careers),
-            ("Logo URL cache", f"{len(logos)} files, {sum(map(len, logos)) / 1048576:.1f} MB"),
+            ("Logo URL cache", f"{len(_LOGO_BYTES)} files, {_LOGO_BYTES.nbytes / 1048576:.1f} MB"),
             ("Emoji image cache", f"{len(_EMOJI_IMG_CACHE)} images, {_EMOJI_IMG_CACHE.nbytes / 1048576:.1f} MB"),
             ("Fonts cached", font_cache_entries()),
             ("Active matches", len(active_games) + len(active_test_matches)),
@@ -185,8 +183,9 @@ class AdminCog(PrefixCogBase):
         if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
         try:
-            await asyncio.to_thread(load_data_from_bin)
-            await asyncio.to_thread(load_tournament_data_from_bin)
+            problems = await reload_from_db()
+            if problems:
+                return await ctx.send("❌ Not reloaded, so that nothing unsaved is lost:\n• " + "\n• ".join(problems)[:1800])
             await ctx.send(
                 f"✅ Cache reloaded from MongoDB — {len(DB_CACHE['players'])} players, "
                 f"{len(DB_CACHE['tournaments'])} tournament(s)."
@@ -398,7 +397,9 @@ class AdminCog(PrefixCogBase):
         if not incoming:
             return await ctx.send("❌ Backup contained no tournaments.")
         try:
-            await asyncio.to_thread(load_tournament_data_from_bin)  # pull current state first (don't clobber other servers)
+            problems = await reload_from_db()  # pull current state first (don't clobber other servers)
+            if problems:
+                return await ctx.send("❌ Nothing restored, the current data could not be read first:\n• " + "\n• ".join(problems)[:1800])
             tours = DB_CACHE.get("tournaments", []) or []
             lines = []
             for td in incoming:
@@ -408,7 +409,7 @@ class AdminCog(PrefixCogBase):
                 done = sum(1 for m in td.get("schedule", []) if m.get("status") == "completed")
                 lines.append(f"• **{name}** (server `{sid}`) — {done}/{len(td.get('schedule', []))} matches")
             DB_CACHE["tournaments"] = tours
-            ok = await asyncio.to_thread(save_tournament_data_to_bin)
+            ok = (await save_all_now(("tournaments",)))["tournaments"]
             if not ok:
                 return await ctx.send("❌ Wrote to memory but **MongoDB save failed** — check MONGO_URI / logs.")
             await ctx.send("✅ Restored & saved to MongoDB (also live in memory now):\n" + "\n".join(lines) +
@@ -512,7 +513,7 @@ class AdminCog(PrefixCogBase):
         view.message = await ctx.send(content=f"Found **{len(new_players)}** new player(s) to add{note}.",
                                       embed=view.build_embed(), view=view)
 
-    @commands.command(name="set_user_tier", aliases=["sut"], help="[OWNER] Assign subscription tier to a user (optional auto-expiry).\nUsage: set_user_tier @user <tier> [days]\nTiers: Basic, Standard, Single, Server Pro, Career Beta, None\n`days` optional — e.g. `sut @user Standard 30` auto-removes after 30 days.")
+    @commands.command(name="set_user_tier", aliases=["sut"], help="[OWNER] Assign subscription tier to a user (optional auto-expiry).\nUsage: set_user_tier @user <tier> [days]\nTiers: Basic, Standard, Single, Server Pro, None\n`days` optional — e.g. `sut @user Standard 30` auto-removes after 30 days.")
     async def set_user_tier(self, ctx, user: discord.Member, *, tier: str):
         if ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Owner only.")
@@ -521,7 +522,6 @@ class AdminCog(PrefixCogBase):
             "Standard": "Standard (1 Sim/Day | All)",
             "Single": "Single (1 Match Consumable)",
             "Server Pro": "Server Pro (Unlimited on Silver/Diamond)",
-            "Career Beta": "Career Beta (Career Mode Access)",
             "None": "None (Remove)"
         }
         # Optional trailing day-count: "Standard 30" -> 30-day auto-expiry.
@@ -544,7 +544,6 @@ class AdminCog(PrefixCogBase):
             "Standard": "Standard (1 Sim/Day | All)",
             "Single": "Single (1 Match Consumable)",
             "Server Pro": "Server Pro (Unlimited on Silver/Diamond)",
-            "Career Beta": "Career Beta (Career Mode Access)",
         }
         tier = tier.strip()
         if tier not in valid:
@@ -668,6 +667,7 @@ class AdminCog(PrefixCogBase):
             await ctx.send(f"🚫 Admin permissions **revoked** for {user.mention}.")
 
     @commands.command(name="toggle_channel_lock", aliases=["tcl"], help="[ADMIN] Lock or unlock matches in this channel.\nUsage: toggle_channel_lock")
+    @commands.guild_only()
     async def toggle_channel_lock(self, ctx):
         is_owner = ctx.author.id in OWNER_IDS
         has_perms = ctx.author.guild_permissions.manage_channels
@@ -690,11 +690,10 @@ class AdminCog(PrefixCogBase):
             await ctx.send("🔒 **Ratings Channel Disabled:** Player ratings are now hidden in this channel.")
 
     @commands.command(name="set_log_channel", aliases=["slc"], help="[ADMIN] Set this channel as the match log channel for this server. Run again to disable.\nUsage: set_log_channel")
+    @commands.guild_only()
     async def set_log_channel_cmd(self, ctx):
         if not ctx.author.guild_permissions.administrator and ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Server Admins only.")
-        if not ctx.guild:
-            return await ctx.send("❌ This command must be used in a server.")
         server_id = str(ctx.guild.id)
         existing = get_match_log_channel(server_id)
         if existing and existing == str(ctx.channel.id):
@@ -705,11 +704,10 @@ class AdminCog(PrefixCogBase):
             await ctx.send(f"📋 **Match Log Enabled:** Final scorecards for all matches on this server will be sent here.")
 
     @commands.command(name="set_update_channel", aliases=["suc", "playerlog"], help="[ADMIN] Set this channel as the public player-update feed (buffs / nerfs / new players). Run again to disable.\nUsage: set_update_channel")
+    @commands.guild_only()
     async def set_update_channel_cmd(self, ctx):
         if not ctx.author.guild_permissions.administrator and ctx.author.id not in OWNER_IDS:
             return await ctx.send("❌ Server Admins only.")
-        if not ctx.guild:
-            return await ctx.send("❌ This command must be used in a server.")
         server_id = str(ctx.guild.id)
         existing = get_player_update_channel(server_id)
         if existing and existing == str(ctx.channel.id):

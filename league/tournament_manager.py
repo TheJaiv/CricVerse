@@ -22,6 +22,7 @@ from league.custom_tournament import (
     build_custom_status_pages, build_custom_standings_message,
     custom_config_summary_lines, stage_letters as custom_stage_letters,
 )
+from core.memory import ByteLRU
 from core.render_pool import run_render
 
 # Tournament pitch & weather conditions
@@ -89,10 +90,12 @@ def assign_tournament_conditions(tourney):
 # team's logo with a blocking requests.get on the event loop - 10+ HTTP calls per
 # image, each able to stall the whole bot for up to 5s. Successes are kept; a miss
 # is remembered for 10 minutes so a dead link doesn't cost 5s on every render.
-_LOGO_BYTES = {}
+_LOGO_BYTES = ByteLRU(16 * 1024 * 1024, len)     # only files that decoded as an image
 _LOGO_MISS = {}
 _LOGO_MISS_TTL = 600
-_LOGO_CACHE_MAX = 512
+_LOGO_MISS_MAX = 512
+_LOGO_MAX_BYTES = 2 * 1024 * 1024       # per download
+_LOGO_MAX_PIXELS = 16_000_000            # a small file can still unpack to gigabytes
 
 
 def _fetch_url_bytes(url: str):
@@ -102,16 +105,29 @@ def _fetch_url_bytes(url: str):
     if time.time() - _LOGO_MISS.get(url, 0) < _LOGO_MISS_TTL:
         return None
     try:
-        r = requests.get(url, timeout=5)
-        if r.status_code == 200:
-            if len(_LOGO_BYTES) >= _LOGO_CACHE_MAX:
-                _LOGO_BYTES.pop(next(iter(_LOGO_BYTES)))
-            _LOGO_BYTES[url] = r.content
-            _LOGO_MISS.pop(url, None)
-            return r.content
+        with requests.get(url, timeout=5, stream=True) as r:
+            if r.status_code == 200:
+                data = b""
+                for chunk in r.iter_content(64 * 1024):
+                    data += chunk
+                    if len(data) > _LOGO_MAX_BYTES:
+                        raise ValueError("logo file too large")
+                with Image.open(io.BytesIO(data)) as img:
+                    if img.width * img.height > _LOGO_MAX_PIXELS:
+                        raise ValueError("logo has too many pixels")
+                    img.load()
+                _LOGO_BYTES.put(url, data)
+                _LOGO_MISS.pop(url, None)
+                return data
     except Exception:
         pass
-    _LOGO_MISS[url] = time.time()
+    now = time.time()
+    if len(_LOGO_MISS) >= _LOGO_MISS_MAX:
+        for old in [u for u, t in list(_LOGO_MISS.items()) if now - t >= _LOGO_MISS_TTL]:
+            _LOGO_MISS.pop(old, None)
+        while len(_LOGO_MISS) >= _LOGO_MISS_MAX:
+            _LOGO_MISS.pop(next(iter(_LOGO_MISS)), None)
+    _LOGO_MISS[url] = now
     return None
 
 
@@ -2090,7 +2106,7 @@ class T20StandingsView(discord.ui.View):
 class TournamentLeaderboardView(discord.ui.View):
     """ /  paginated leaderboard - shows up to `len(lines)` entries, 10 per page.
     Used by the runs / wickets / MVP leaderboards (first 50, 5 pages).
-    (Named distinctly from bot.py's career `LeaderboardView` to avoid a shadow clash.)"""
+    """
 
     def __init__(self, title: str, header: str, lines: list, per_page: int = 10):
         super().__init__(timeout=180)
